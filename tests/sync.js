@@ -1,6 +1,6 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), { serve, route, launch, run, row, tab, settings } = require('./lib');
 (async () => {
-  const server = await serve(5501), browser = await launch(), errors = []; let A, B, F, F2, N, O;
+  const server = await serve(5501), browser = await launch(), errors = []; let A, B, F, F2, N, O, G, G2;
   const device = async (email, viewport = { width: 390, height: 844 }) => {
     const c = await browser.newContext({ viewport, serviceWorkers: 'block' }); await route(c, true);
     const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
@@ -57,16 +57,33 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       assert.equal(documents.length, 1); assert.equal(await B.locator('.mrow').count(), 6);
       await F.click('[data-action=signin]'); await F.waitForSelector('text=Your master list is empty');
     }],
-    ['a new trip clears the other device', async () => {
-      await tab(B, 'trip'); await tab(A, 'trip'); await A.click('[data-action=newtrip]'); await A.fill('#tname', 'Leeds'); await A.click('[data-action=confirmnewtrip]');
+    ['a new trip opens on the other device', async () => {
+      await tab(B, 'trip'); await tab(A, 'trip'); await A.waitForFunction(() => trips().length === 1); await A.click('[data-action=newtrip]'); await A.fill('#tname', 'Leeds'); await A.click('[data-action=confirmnewtrip]');
       await B.waitForFunction(() => document.querySelector('.trip-name').value === 'Leeds'); assert.equal(await B.locator('.is-packed').count(), 0);
+    }],
+    ['trips keep their own ticks, and switching follows on the other device', async () => {
+      await row(A, 'Socks').locator('.tick.bed').click(); await A.click('.tripbtn:has-text("Rome!")'); await B.waitForFunction(() => document.querySelector('.trip-name').value === 'Rome!');
+      assert.equal(await B.locator('.is-packed').count(), 3); await B.click('.tripbtn:has-text("Leeds")'); await A.waitForFunction(() => document.querySelector('.trip-name').value === 'Leeds');
+      assert.equal(await A.locator('.tick.bed[aria-pressed=true]').count(), 1); assert.equal(await A.locator('.is-packed').count(), 0);
+    }],
+    ['deleting a trip syncs, and Undo brings it back', async () => {
+      await A.click('[data-action=deltrip]'); await A.click('[data-action=confirmdeltrip]'); await B.waitForFunction(() => trips().length === 1 && S.trip.name === 'Rome!'); assert.equal(await B.locator('.is-packed').count(), 3);
+      await A.click('[data-action=undo]'); await B.waitForFunction(() => trips().length === 2 && S.trip.name === 'Leeds'); assert.equal(await B.locator('.tick.bed[aria-pressed=true]').count(), 1);
+    }],
+    ['a trip saved before there were several trips stays complete when another is added', async () => {
+      G = await device('older@example.com'); await G.waitForSelector('text=Your master list is empty'); await settings(G, 'general'); await G.waitForSelector('text=Everything is synced.');
+      const id = (await raw('users')).documents.sort((a, b) => a.createTime < b.createTime ? 1 : -1)[0].name.split('/').pop();
+      await raw(`users/${id}`, fieldsOf(JSON.parse(fs.readFileSync(path.join(__dirname, 'saved/2026-12-28.json'), 'utf8')))); await tab(G, 'trip'); await G.waitForFunction(() => S.trip.name === 'Rome'); const was = await G.evaluate(() => JSON.stringify(S.trip.states));
+      await G.click('[data-action=newtrip]'); await G.fill('#tname', 'Bergen'); await G.click('[data-action=confirmnewtrip]'); await G.waitForTimeout(1200);
+      G2 = await device('older@example.com'); await G2.click('.tripbtn:has-text("Rome")'); await G2.waitForFunction(() => S.trip.nights === 5 && S.trip.cats.join() === 'c1,_none'); assert.equal(await G2.locator('.tripbtn:not(.new)').count(), 2);
+      assert.deepEqual(await G2.evaluate(() => [S.trip.states.i1.packed, S.trip.states.i1.qty, S.trip.states.i2.nn, S.trip.extras[0].name]), [true, 4, true, 'Guidebook']);
     }],
     ['no template is offered until the owner is set up', async () => { await tab(F, 'master'); assert.equal(await F.locator('[data-action=copytemplate]').count(), 0); }],
     ["naming the owner shares their master list, not their trips, and leaves their record alone", async () => {
       await settings(A, 'general'); await A.waitForSelector('text=Everything is synced.'); const before = await recordWith('Jumper');
       await raw('site/owner', fieldsOf({ email: 'you@example.com' })); for (const p of [A, B]) { await p.reload(); await p.waitForSelector('.main'); }
       await templateHas('Jumper'); const t = await raw('shared/template');
-      assert.deepEqual(Object.keys(t.fields).sort(), ['categories', 'items', 'rules']); assert(!/Leeds|example\.com/.test(JSON.stringify(t)));
+      assert.deepEqual(Object.keys(t.fields).sort(), ['categories', 'items', 'rules']); assert(!/Leeds|Rome|example\.com/.test(JSON.stringify(t)));
       await settings(A, 'general'); await A.waitForSelector('text=can copy your master list once'); assert.deepEqual(await recordWith('Jumper'), before);
       await tab(A, 'master'); await A.click('[data-m=import]'); assert.equal(await A.locator('[data-action=copytemplate]').count(), 0);
     }],
@@ -99,13 +116,15 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       const before = await raw(`users/${id}`, fieldsOf(saved)); await O.reload(); await tab(O, 'master'); await O.waitForSelector('.mrow:has-text("Socks")'); await O.waitForTimeout(1000);
       assert.deepEqual(await raw(`users/${id}`), before);
       await O.click('.mrow:has-text("Socks")'); await O.fill('#enote', 'Wool'); await O.click('.modal .primary'); await O.waitForTimeout(1000);
-      const after = await raw(`users/${id}`); before.fields.items.mapValue.fields.i1.mapValue.fields.note = { stringValue: 'Wool' }; assert.deepEqual(after.fields, before.fields);
+      const after = await raw(`users/${id}`); before.fields.items.mapValue.fields.i1.mapValue.fields.note = { stringValue: 'Wool' };
+      // The first save also copies the trip's own details in beside its ticks, so there can be several trips
+      const { name, nights, cats } = before.fields.trip.mapValue.fields; Object.assign(before.fields.packing.mapValue.fields.t1.mapValue.fields, { name, nights, cats, at: { integerValue: '0' } }); assert.deepEqual(after.fields, before.fields);
     }],
     ['sign-out clears the copy on this device', async () => {
       await settings(B, 'general'); await B.waitForSelector('text=Everything is synced.'); await B.click('[data-action=signout]'); await B.waitForSelector('[data-action=signin]');
       assert.deepEqual(await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name).filter(n => n.startsWith('firestore'))), []);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
-  ], () => [A, B, F, F2, N, O].filter(Boolean));
+  ], () => [A, B, F, F2, N, O, G, G2].filter(Boolean));
   await browser.close(); server.close();
 })();

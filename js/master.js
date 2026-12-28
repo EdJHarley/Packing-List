@@ -74,7 +74,7 @@ Object.assign(onClick, {
   erule(t) { ui.edit.rule = t.dataset.rule; rerenderEdit(); },
   delitem() {
     if (!ui.confirmDelete) { ui.confirmDelete = true; rerenderEdit(); return; }
-    const name = ui.edit.name; S.items = S.items.filter(i => i.id !== ui.edit.id); delete S.trip.states[ui.edit.id]; save(); closeModal(); render(); toast(`${name} deleted`);
+    const name = ui.edit.name; S.items = S.items.filter(i => i.id !== ui.edit.id); trips().forEach(t => { delete t.states[ui.edit.id]; }); save(); closeModal(); render(); toast(`${name} deleted`);
   },
 });
 

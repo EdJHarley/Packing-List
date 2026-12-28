@@ -31,6 +31,7 @@ function seed() {
   const extraId = 'x' + uid();
   return {
     categories: cats, items, rules: PackingSync.defaultRules(),
-    trip: { id: uid(), name: 'Lisbon, March', nights: 4, cats: ['clothes','toil','tech','docs','hand','beach'], states, extras: [{ id: extraId, name: 'Lisbon guidebook' }] },
+    trip: { id: uid(), at: 1, name: 'Lisbon, March', nights: 4, cats: ['clothes','toil','tech','docs','hand','beach'], states, extras: [{ id: extraId, name: 'Lisbon guidebook' }] },
+    others: [{ id: uid(), at: 2, name: 'Lake District weekend', nights: 2, cats: ['clothes','toil','cold','camp'], states: {}, extras: [] }],
   };
 }

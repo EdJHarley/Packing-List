@@ -152,7 +152,7 @@ function applyImport(replace) {
   const rows = ui.preview.rows.map(r => ({ r, was: S.items.find(it => it.name.toLowerCase() === r.name.toLowerCase()), cats: r.cats.map(ensureCat), rule: ruleId(r.rule) }));
   if (replace) {
     const keep = new Set(rows.map(x => x.was && x.was.id));
-    S.items.forEach(it => { if (!keep.has(it.id)) delete S.trip.states[it.id]; });
+    S.items.forEach(it => { if (!keep.has(it.id)) trips().forEach(t => { delete t.states[it.id]; }); });
     S.items = rows.map(({ r, was, cats, rule }) => ({ id: was ? was.id : uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }));
   } else {
     if (S.items.length + rows.filter(x => !x.was).length > MAX_ITEMS) { toast(FILE_PROBLEMS['too-many']); restore(before); return; }
