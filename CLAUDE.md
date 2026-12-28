@@ -7,10 +7,11 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 
 | Task | File |
 | --- | --- |
-| Trip page: packing, ticks, new trip | `js/trip.js` |
+| Trip page: packing, ticks, adding, switching and deleting trips | `js/trip.js` |
 | Master list page, item editor | `js/master.js` |
 | Excel, CSV and text import, download | `js/import.js` (file format itself: `js/xlsx.js`) |
 | Settings tabs, General tab, reset, sharing, deleting an account | `js/settings.js` |
+| Copying the owner's master list (the template) | `js/template.js`, and the sharing side in `js/sync.js` |
 | Categories | `js/categories.js` |
 | Quantity rules | `js/quantities.js` |
 | Sign-in and full-page messages | `js/account.js` |
@@ -24,8 +25,10 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 ## Rules
 - Files are plain scripts sharing one global scope, loaded in the order in `index.html`. Not modules, so `index.html` also opens from a folder. A new file needs a `<script>` line before `js/start.js`, nothing else.
 - Put text into HTML with `esc()`. After changing `S`, call `save()` then `render()`.
-- A new field on items, categories, rules or the trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists.
-- Strangers use this site. Never loosen `firestore.rules`: one record per person, readable only by them. A new top-level field in the stored record must be added there too, before the site that writes it goes live.
+- There can be several trips: `S.trip` is the open one, `S.others` the rest, `trips()` all of them. Deleting an item or category must clear it from all of them.
+- A new field on items, categories, rules or a trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists.
+- Updating the site must never change lists people have already saved. Never rename, remove or reuse a stored field, never add code that rewrites records when the site opens, and never edit `tests/saved/` to make a check pass.
+- Strangers use this site. Never loosen `firestore.rules`: one record per person, readable only by them. The one exception, which the owner asked for, is `shared/template`: their items, categories and rules, never trips. Their address is in the database at `site/owner`, not in this repository. A new top-level field in the stored record must be added there too, before the site that writes it goes live.
 - `firestore.rules` changes only take effect when the owner pastes them into the Firebase console. Say so clearly, and avoid needing it.
 - This repository is public: no email addresses, no lists.
 - The Firebase version is in `index.html` only. That page also limits which sites scripts can load from.
@@ -33,6 +36,6 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 
 ## Releasing
 1. Raise the date in `<meta name="version">` in `index.html` (add `.2` for a second release that day).
-2. Run the tests that cover the change (`tests/README.md`).
+2. Run `npm run stored` in `tests/` every time, then the tests that cover the change (`tests/README.md`).
 3. Open a pull request from a new branch, with a title and description in plain words. The owner merges it, which publishes it. Never push to `main`.
 4. Without GitHub access, give the owner a zip of only the changed files, in their folders. Never include `config.js` in it.

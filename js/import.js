@@ -4,7 +4,7 @@
 const filePicker = (label, cls = '') => `<label class="btn file ${cls}">${label}<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-input="file" class="sr"></label>`;
 
 function importView() {
-  return `<section class="sect"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
+  return `${templateSection()}<section class="sect"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
     <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="template">Download template</button></div></section>
   <section class="sect"><h2>From text</h2><p>A line ending in a colon starts a category. Items under <code>Essentials:</code> go on every trip. Add more categories after a bar, for example <code>Charger | Tech, Hand luggage</code>.</p>
     <textarea class="input" id="imptext" data-input="importtext" aria-label="List to import" placeholder="Essentials:&#10;Toothbrush | Toiletries&#10;&#10;Camping:&#10;Tent&#10;Head torch | Tech">${esc(ui.importText)}</textarea>
@@ -157,7 +157,7 @@ function applyImport(replace) {
   const rows = ui.preview.rows.map(r => ({ r, was: S.items.find(it => it.name.toLowerCase() === r.name.toLowerCase()), cats: r.cats.map(ensureCat), rule: ruleId(r.rule), own: r.rule && r.rule.amount }));
   if (replace) {
     const keep = new Set(rows.map(x => x.was && x.was.id));
-    S.items.forEach(it => { if (!keep.has(it.id)) delete S.trip.states[it.id]; });
+    S.items.forEach(it => { if (!keep.has(it.id)) trips().forEach(t => { delete t.states[it.id]; }); });
     S.items = rows.map(({ r, was, cats, rule, own }) => setAmount({ id: was ? was.id : uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }, own));
   } else {
     if (S.items.length + rows.filter(x => !x.was).length > MAX_ITEMS) { toast(FILE_PROBLEMS['too-many']); restore(before); return; }

@@ -1,8 +1,8 @@
-/* The Trip page: trip setup, the packing list, ticks, quantities for this trip, and starting a new trip. */
+/* The Trip page: trip setup, the packing list, ticks, quantities for this trip, and adding, switching and deleting trips. */
 'use strict';
 
 function tripView() {
-  if (!S.items.length && !S.trip.extras.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button></div>`;
+  if (!S.items.length && !S.trip.extras.length && !S.others.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button>${templateOffer()}</div>`;
   const items = shownItems();
   const packed = items.filter(it => st(it.id).packed).length;
   const bedOnly = items.filter(it => st(it.id).bed && !st(it.id).packed).length;
@@ -13,8 +13,8 @@ function tripView() {
   const nnItems = allTripItems().filter(it => inTrip(it) && st(it.id).nn).sort(byName);
   const gname = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
   const gstyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
-  return `<div class="trip">
-    <input class="trip-name" data-input="tripname" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name">
+  return `${tripsBar()}<div class="trip">
+    <div class="trip-head"><input class="trip-name" data-input="tripname" data-id="${S.trip.id}" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name"><button class="iconbtn del" data-action="deltrip" title="Delete this trip" aria-label="Delete this trip">${I.bin}</button></div>
   <section class="setup" aria-label="Trip setup">
       <div class="nights"><span class="label" id="nights-l">Nights</span>
         <span class="stepper big" role="group" aria-labelledby="nights-l">
@@ -44,12 +44,11 @@ function tripView() {
     <input class="input" name="name" placeholder="Add something just for this trip" aria-label="Add an item just for this trip" autocomplete="off">
     <button class="btn">Add</button>
   </form>
-  <p class="quickadd-note">Items added here disappear when you start a new trip. To keep an item for every trip, add it in the master list.</p>
+  <p class="quickadd-note">Items added here are only on this trip. To have an item on every trip, add it in the master list.</p>
   ${nnItems.length ? `<details class="nnsec" data-toggle="nn" ${ui.nnOpen ? 'open' : ''}><summary>${I.chev}<span>Not needed for this trip (${nnItems.length})</span></summary>
     <div class="sheet">${nnItems.map(it => `<div class="nnrow"><span>${esc(it.name)}</span><button class="btn small" data-action="restore" data-id="${it.id}">Bring back</button></div>`).join('')}</div>
   </details>` : ''}
   <div class="trip-actions">
-    <button class="btn" data-action="newtrip">Start a new trip</button>
     <span class="kbd-hint">Keys: <kbd>↑</kbd><kbd>↓</kbd> move, <kbd>B</kbd> on bed, <kbd>P</kbd> packed, <kbd>+</kbd><kbd>−</kbd> quantity, <kbd>N</kbd> not needed</span>
   </div></div></div>`;
 }
@@ -107,31 +106,67 @@ function changeQty(id, d) {
 }
 
 function markNN(id) {
-  const it = allTripItems().find(i => i.id === id);
+  const it = allTripItems().find(i => i.id === id), tid = S.trip.id;
+  const undo = change => () => { const t = trips().find(x => x.id === tid); if (!t) return; change(t); ui.focusId = id; save(); render(); };
   const rows = [...app.querySelectorAll('.list .row')]; const idx = rows.findIndex(r => r.dataset.id === id);
   ui.focusId = (rows[idx + 1] || rows[idx - 1] || {}).dataset?.id || null;
   if (it.extra) {
     const pos = S.trip.extras.findIndex(e => e.id === id); const [ex] = S.trip.extras.splice(pos, 1); const prev = { ...st(id) };
     save(); render();
-    toast(`${it.name} removed from this trip`, () => { S.trip.extras.splice(pos, 0, ex); S.trip.states[id] = prev; ui.focusId = id; save(); render(); });
+    toast(`${it.name} removed from this trip`, undo(t => { t.extras.splice(pos, 0, ex); t.states[id] = prev; }));
     return;
   }
   const s = st(id); const prev = { ...s };
   s.nn = true; s.bed = false; s.packed = false;
   save(); render();
-  toast(`${it.name} marked not needed`, () => { S.trip.states[id] = prev; ui.focusId = id; save(); render(); });
+  toast(`${it.name} marked not needed`, undo(t => { t.states[id] = prev; }));
 }
+
+/* ---------- several trips ---------- */
+const tripName = t => t.name.trim() || 'Unnamed trip';
+const isUnused = t => !t.name.trim() && !t.cats.length && !t.extras.length && !Object.values(t.states).some(s => s.bed || s.packed || s.nn || s.qty != null);
+
+function tripProgress(t) {
+  const items = allTripItems(t).filter(it => inTrip(it, t) && !t.states[it.id]?.nn);
+  return `${items.filter(it => t.states[it.id]?.packed).length} of ${items.length} packed`;
+}
+
+function tripsBar() {
+  return `<nav class="trips" aria-label="Your trips">
+    ${trips().map(t => `<button class="tripbtn" data-action="opentrip" data-id="${t.id}" ${t === S.trip ? 'aria-current="true"' : ''}><b>${esc(tripName(t))}</b><small class="num">${tripProgress(t)}</small></button>`).join('')}
+    <button class="tripbtn new" data-action="newtrip">${I.plus}<b>New trip</b></button>
+  </nav>`;
+}
+
+/* Makes t the open trip. keep: whether the trip that was open stays in the list. */
+function showTrip(t, keep) {
+  S.others = [...S.others.filter(x => x.id !== t.id), ...(keep ? [S.trip] : [])];
+  S.trip = t; ui.focusId = null; ui.nnOpen = false; ui.catsOpen = false;
+}
+
+function deleteTrip(id) {
+  const gone = trips().find(t => t.id === id); if (!gone) return;
+  const wasOpen = gone === S.trip, list = trips(), i = list.indexOf(gone);
+  if (wasOpen) showTrip(list[i + 1] || list[i - 1] || newTrip({ name: '', nights: 3, cats: [] }), false);
+  else S.others = S.others.filter(t => t !== gone);
+  save(); closeModal(); render(); window.scrollTo(0, 0);
+  toast(`${tripName(gone)} deleted`, () => {
+    if (trips().some(t => t.id === id)) return;
+    if (wasOpen) showTrip(gone, !isUnused(S.trip)); else S.others.push(gone);
+    save(); render();
+  });
+}
+
+const newTrip = ({ name, nights, cats }) => ({ id: uid(), at: Math.max(Date.now(), ...trips().map(t => (t.at || 0) + 1)), name, nights, cats, states: {}, extras: [] });
 
 function newTripModal() {
   const n = ui.nt;
-  const ticks = Object.values(S.trip.states).filter(s => s.bed || s.packed).length;
-  const nn = Object.values(S.trip.states).filter(s => s.nn).length;
-  return `<h2>Start a new trip</h2><p class="lead">This clears ${ticks} ticked item${ticks === 1 ? '' : 's'}, brings back ${nn} not-needed item${nn === 1 ? '' : 's'}, and removes ${S.trip.extras.length} item${S.trip.extras.length === 1 ? '' : 's'} added just for this trip. Your master list stays as it is.</p>
+  return `<h2>New trip</h2><p class="lead">${isUnused(S.trip) && !S.others.length ? 'Everything starts unticked.' : 'Everything starts unticked. Your other trips stay as they are.'}</p>
     <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="e.g. Peak District, May"></div>
     <div class="field"><span class="label">Nights</span><span class="stepper big">
       <button type="button" data-action="ntnights" data-d="-1" ${n.nights <= 0 ? 'disabled' : ''} aria-label="One fewer night">−</button><span class="val num">${n.nights}</span><button type="button" data-action="ntnights" data-d="1" aria-label="One more night">+</button></span></div>
     <div class="field"><span class="label">Categories for this trip</span>${catChips(n.cats, 'ntcat')}</div>
-    <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn primary" data-action="confirmnewtrip">Start new trip</button></div>`;
+    <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn primary" data-action="confirmnewtrip">Add trip</button></div>`;
 }
 
 Object.assign(onClick, {
@@ -145,13 +180,26 @@ Object.assign(onClick, {
   qtyreset(t, id) { delete st(id).qty; save(); render(); },
   nn(t, id) { markNN(id); },
   restore(t, id) { st(id).nn = false; ui.nnOpen = true; save(); render(); toast('Back on the list'); },
-  newtrip() { ui.nt = { name: '', nights: 3, cats: [] }; openModal(newTripModal()); },
+  opentrip(t, id) {
+    const next = S.others.find(x => x.id === id); if (!next) return;
+    showTrip(next, true); save(); render(); app.querySelector('.tripbtn[aria-current]').focus({ preventScroll: true });
+  },
+  deltrip() {
+    const t = S.trip; ui.deltrip = t.id;
+    openModal(`<h2>Delete “${esc(tripName(t))}”?</h2><p class="lead">This deletes its ticks, quantities and trip-only items. Your master list${S.others.length ? ' and other trips stay' : ' stays'} as ${S.others.length ? 'they are' : 'it is'}.</p>
+      <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmdeltrip">Delete trip</button></div>`);
+  },
+  confirmdeltrip() { deleteTrip(ui.deltrip); },
+  newtrip() {
+    if (S.others.length + 1 >= MAX_TRIPS) { toast(`You can have ${MAX_TRIPS} trips at once. Delete one first.`); return; }
+    ui.nt = { name: '', nights: 3, cats: [] }; openModal(newTripModal());
+  },
   ntnights(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
   ntcat(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.cats = toggleCatList(ui.nt.cats, t.dataset.cat); setModal(newTripModal()); },
   confirmnewtrip() {
     const name = (document.getElementById('tname') || {}).value || '';
-    S.trip = { id: uid(), name: name.trim(), nights: ui.nt.nights, cats: ui.nt.cats, states: {}, extras: [] }; folded = {}; write(LOOK_KEY, folded); ui.nnOpen = false; ui.focusId = null;
-    save(); closeModal(); render(); window.scrollTo(0, 0); toast('New trip started');
+    showTrip(newTrip({ name: name.trim(), nights: ui.nt.nights, cats: ui.nt.cats }), !isUnused(S.trip)); folded = {}; write(LOOK_KEY, folded);
+    save(); closeModal(); render(); window.scrollTo(0, 0); toast('New trip added');
   },
 });
 
@@ -165,7 +213,7 @@ Object.assign(onSubmit, {
 });
 
 Object.assign(onInput, {
-  tripname(t) { S.trip.name = t.value; save(); },
+  tripname(t) { S.trip.name = t.value; app.querySelector('.tripbtn[aria-current] b').textContent = tripName(S.trip); save(); },
 });
 
 document.addEventListener('toggle', e => { if (e.target.dataset?.toggle === 'nn') ui.nnOpen = e.target.open; }, true);

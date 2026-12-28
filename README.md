@@ -28,6 +28,16 @@ Categories and quantities are changed on the site itself, under **Settings**.
 
 If Claude says `firestore.rules` has changed, copy all of it into the [Firebase console](https://console.firebase.google.com/) under **Firestore > Rules** and choose **Publish**. Uploading it here isn't enough.
 
+## Your master list as a template
+
+New people can copy your master list into their own account once, with **Sync Master List from Template**. They get your items, notes, categories and quantity rules as they are at that moment. They never see your trips, and nothing they do changes your list.
+
+The site knows which account is yours from one entry in the [Firebase console](https://console.firebase.google.com/), under **Firestore > Data**: collection `site`, document `owner`, with a text field `email` holding the Google address you sign in with. After adding it, open the site once while signed in. **Settings > General > Share this site** then says people can copy your list. To stop sharing, delete that entry and the `template` document in the `shared` collection.
+
+## People's saved lists
+
+Updating the site doesn't touch lists people have saved. They are kept in Firebase, not here, and each update is checked against lists saved by earlier versions before it reaches you.
+
 ## Keep private things out
 
 This page is public. The lists people make are not stored here, so don't add any lists or email addresses.

@@ -2,15 +2,24 @@
    Everything for one person lives in one document, users/{uid}:
      items      { itemId: { name, note, rule, essential, cats, at, amount } }   amount: only if the item has its own, otherwise its rule's
      categories { categoryId: { name, color, pos } }
-     trip       { id, name, nights, cats }
+     trip       { id, name, nights, cats }, the trip that's open
      rules      { ruleId: { name, kind, amount, every, extra, max, pos } }
-     packing    { tripId: { states: { itemId: {...} }, extras: { itemId: { name, at } } } }
+     packing    { tripId: { name, nights, cats, at, states: { itemId: {...} }, extras: { itemId: { name, at } } } }, every trip
+     templateAt when this person copied the template, or absent if they haven't
+   People already have lists saved in this shape. Add fields, but never rename, remove or reuse one:
+   tests/stored.js checks that. Opening the site never writes to an existing record.
+   Records saved before there could be several trips have one entry in packing, with only states and extras. Its name,
+   nights and cats are read from trip, and are added to the entry the next time something is saved.
    Only the fields that changed are sent, so two devices can tick different items at once,
    even offline, without undoing each other.
-   firestore.rules lets each person open only their own document, and limits what it can hold. */
+   firestore.rules lets each person open only their own document, and limits what it can hold.
+   shared/template is a copy of the site owner's items, categories and rules, without trips. The owner's
+   browser keeps it up to date, and everyone else can only read it. site/owner, made by hand in the
+   Firebase console, says who the owner is, and only the owner can open it. */
 (() => {
 'use strict';
 const SDK = document.querySelector('link[href$="firebase-app.js"]').href.replace('firebase-app.js', ''); // the Firebase version is set in index.html
+const TRIP_FIELDS = ['name', 'nights', 'cats', 'at'];
 const LOCAL_WAIT = 400; // ms to group quick changes, such as typing a trip name
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -29,7 +38,7 @@ const defaultRules = () => [
   { ...newRule(), id: 'pick', name: 'Choose each trip', kind: 'fixed' },
 ];
 function emptyState() {
-  return { items: [], categories: [], rules: defaultRules(), trip: { id: 'first', name: '', nights: 3, cats: [], states: {}, extras: [] } };
+  return { items: [], categories: [], rules: defaultRules(), trip: { id: 'first', at: 0, name: '', nights: 3, cats: [], states: {}, extras: [] }, others: [], templateAt: 0 };
 }
 
 /* App state to stored document. Items keep the order they were added through `at`. */
@@ -39,30 +48,47 @@ function toDoc(S) {
   stamp(S.items, d.items, it => ({ name: it.name, note: it.note || '', rule: it.rule || 'one', essential: !!it.essential, cats: [...it.cats], at: it.at, ...(it.amount && { amount: it.amount }) }));
   S.categories.forEach((c, pos) => { d.categories[c.id] = { name: c.name, color: c.color, pos }; });
   S.rules.forEach((r, pos) => { const { name, kind, amount, every, extra, max } = { ...newRule(), ...r }; d.rules[r.id] = { name, kind, amount, every, extra, max, pos }; });
-  const states = {}, extras = {};
-  Object.entries(S.trip.states).forEach(([id, s]) => {
-    const o = {};
-    ['bed', 'packed', 'nn'].forEach(k => { if (s[k]) o[k] = true; });
-    if (s.qty != null) o.qty = s.qty;
-    if (Object.keys(o).length) states[id] = o;
+  [S.trip, ...(S.others || [])].forEach(t => {
+    const states = {}, extras = {};
+    Object.entries(t.states).forEach(([id, s]) => {
+      const o = {};
+      ['bed', 'packed', 'nn'].forEach(k => { if (s[k]) o[k] = true; });
+      if (s.qty != null) o.qty = s.qty;
+      if (Object.keys(o).length) states[id] = o;
+    });
+    stamp(t.extras, extras, e => ({ name: e.name, at: e.at }));
+    d.packing[t.id] = { name: t.name, nights: t.nights, cats: [...t.cats], at: t.at || 0, states, extras };
   });
-  stamp(S.trip.extras, extras, e => ({ name: e.name, at: e.at }));
-  d.packing[S.trip.id] = { states, extras };
+  if (S.templateAt) d.templateAt = S.templateAt;
   return d;
 }
+/* A trip deleted on one device while another was offline can leave a few ticks behind. Without `at` they aren't a trip. */
+const isTrip = p => typeof p.at === 'number';
 function fromDoc(d) {
-  const e = emptyState(), t = { ...e.trip, ...(d.trip || {}) };
-  const p = (d.packing || {})[t.id] || {};
-  const states = {};
-  Object.entries(p.states || {}).forEach(([id, s]) => { states[id] = { bed: false, packed: false, nn: false, ...s }; });
+  const e = emptyState(), packing = d.packing || {}, open = { ...e.trip, ...(d.trip || {}) };
+  const readTrip = (id, was) => {
+    const p = packing[id] || {}, t = { ...was, ...p }, states = {};
+    Object.entries(p.states || {}).forEach(([k, s]) => { states[k] = { bed: false, packed: false, nn: false, ...s }; });
+    return { id, at: t.at, name: t.name, nights: t.nights, cats: t.cats, states, extras: toList(p.extras, byAt).filter(x => x.name) };
+  };
   const byPos = (a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1);
   const rules = toList(d.rules, byPos).filter(r => r.name).map(({ pos, ...r }) => ({ ...newRule(), ...r }));
   return {
     items: toList(d.items, byAt).filter(it => it.name).map(it => ({ note: '', rule: 'one', essential: false, cats: [], ...it })),
     categories: toList(d.categories, byPos).filter(c => c.name).map(({ pos, ...c }) => ({ color: 0, ...c })),
     rules: rules.length ? rules : e.rules,
-    trip: { id: t.id, name: t.name, nights: t.nights, cats: t.cats, states, extras: toList(p.extras, byAt).filter(x => x.name) },
+    trip: readTrip(open.id, open),
+    others: Object.keys(packing).filter(id => id !== open.id && isTrip(packing[id])).map(id => readTrip(id, e.trip)).sort(byAt),
+    templateAt: d.templateAt || 0,
   };
+}
+
+/* What is stored, in the shape toDoc gives. Trip details an older record doesn't have in packing yet are left out,
+   so that diff sees they still have to be sent. */
+function storedDoc(raw, state) {
+  const doc = clone(toDoc(state));
+  Object.entries(doc.packing).forEach(([id, p]) => TRIP_FIELDS.forEach(k => { if (!(k in ((raw.packing || {})[id] || {}))) delete p[k]; }));
+  return doc;
 }
 
 /* The changes from one document to another, as [path, value] pairs. undefined means delete. */
@@ -80,15 +106,22 @@ function diff(from, to) {
   maps(['items'], from.items, to.items, true);
   maps(['categories'], from.categories, to.categories, true);
   maps(['rules'], from.rules, to.rules, true);
-  const tid = to.trip.id;
-  if (from.trip.id !== tid) { out.push([['trip'], to.trip], [['packing'], to.packing]); return out; }
-  maps(['trip'], from.trip, to.trip, false);
-  maps(['packing', tid, 'states'], from.packing[tid].states, to.packing[tid].states, true);
-  maps(['packing', tid, 'extras'], from.packing[tid].extras, to.packing[tid].extras, true);
+  if (from.templateAt !== to.templateAt) out.push([['templateAt'], to.templateAt]);
+  if (!same(from.trip, to.trip)) out.push([['trip'], to.trip]); // whole, so it never mixes two trips
+  Object.entries(to.packing).forEach(([id, p]) => {
+    const was = from.packing[id];
+    if (!was) { out.push([['packing', id], p]); return; }
+    const { states: s0, extras: x0, ...a } = was, { states, extras, ...b } = p;
+    maps(['packing', id], a, b, false);
+    maps(['packing', id, 'states'], s0, states, true);
+    maps(['packing', id, 'extras'], x0, extras, true);
+  });
+  Object.keys(from.packing).forEach(id => { if (!to.packing[id]) out.push([['packing', id], undefined]); });
   return out;
 }
 
 /* handlers: onUser(user|null), onData(state), onDeleted() when the account was deleted on another device,
+   onTemplate('owner'|'ready'|''): this is the owner, there is a template to copy, or neither,
    onStatus('synced'|'saving'|'offline'), onProblem(code) */
 async function connect(config, handlers) {
   const [appM, authM, fsM] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(`${SDK}firebase-${n}.js`)));
@@ -96,9 +129,32 @@ async function connect(config, handlers) {
   const auth = authM.getAuth(app);
   const db = fsM.initializeFirestore(app, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) });
   let ref = null, stop = null, base = null, local = null, timer = null, pending = false, creating = false;
+  let role = '', saved = null, shared = null; // the template: who this is, their list as the server has it, and the template as last sent
+  const ownerRef = fsM.doc(db, 'site', 'owner'), templateRef = fsM.doc(db, 'shared', 'template');
 
   const problem = err => { console.error(err); handlers.onProblem(err.code || 'unknown'); };
   const status = () => handlers.onStatus(!navigator.onLine ? 'offline' : pending || timer ? 'saving' : 'synced');
+
+  /* Finds out once per sign-in whether this is the owner. If the rules or site/owner aren't set up, nothing is offered. */
+  async function checkTemplate() {
+    const mine = ref, gone = () => ref !== mine;
+    role = 'checking';
+    try {
+      const isOwner = await fsM.getDocFromServer(ownerRef).then(s => s.exists(), err => { if (err.code === 'permission-denied') return false; throw err; });
+      const found = await fsM.getDocFromServer(templateRef);
+      if (gone()) return;
+      role = isOwner ? 'owner' : 'other';
+      if (isOwner) { shared = found.exists() ? found.data() : null; shareTemplate(); }
+      handlers.onTemplate(isOwner ? 'owner' : found.exists() && Object.keys(found.data().items).length ? 'ready' : '');
+    } catch (err) { if (!gone()) role = err.code === 'permission-denied' ? 'other' : ''; } // '' tries again at the next change
+  }
+  /* Only ever writes shared/template, never the owner's own record */
+  function shareTemplate() {
+    const next = { items: saved.items, categories: saved.categories, rules: saved.rules };
+    if (shared && same(shared, next)) return;
+    shared = next;
+    fsM.setDoc(templateRef, next).catch(err => { console.error(err); shared = null; });
+  }
 
   function flush() {
     clearTimeout(timer); timer = null;
@@ -126,12 +182,16 @@ async function connect(config, handlers) {
     }
     if (timer) flush(); // send this device's own edits first, so the incoming copy can't drop them
     pending = snap.metadata.hasPendingWrites;
-    const state = fromDoc(snap.data()), doc = clone(toDoc(state));
+    const raw = snap.data(), state = fromDoc(raw), doc = storedDoc(raw, state);
     const changed = !base || !same(base, doc);
     if (changed && !(base && pending)) { base = doc; local = state; handlers.onData(state); }
+    if (!pending && !snap.metadata.fromCache) {
+      saved = doc;
+      if (role === 'owner') shareTemplate(); else if (!role && !doc.templateAt) checkTemplate();
+    }
     status();
   }
-  function close() { if (stop) stop(); clearTimeout(timer); stop = ref = base = local = timer = null; pending = false; }
+  function close() { if (stop) stop(); clearTimeout(timer); stop = ref = base = local = timer = saved = shared = null; pending = false; role = ''; }
 
   const provider = new authM.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -160,16 +220,19 @@ async function connect(config, handlers) {
     hasUnsent: () => !!(pending || timer),
     signIn: () => authM.signInWithPopup(auth, provider),
     signOut: leave,
+    /* The template as it is right now, in the same form as S, or null if there isn't one */
+    async template() { const snap = await fsM.getDocFromServer(templateRef); return snap.exists() ? fromDoc(snap.data()) : null; },
     /* Google confirms who is asking before anything is deleted */
     async deleteAccount() {
-      const user = auth.currentUser, mine = ref;
+      const user = auth.currentUser, mine = ref, isOwner = role === 'owner';
       await authM.reauthenticateWithPopup(user, provider);
       close();
+      if (isOwner) await fsM.deleteDoc(templateRef);
       await fsM.deleteDoc(mine);
       await authM.deleteUser(user);
       await leave();
     },
   };
 }
-window.PackingSync = { connect, emptyState, defaultRules, newRule, toDoc, fromDoc, diff };
+window.PackingSync = { connect, emptyState, defaultRules, newRule, toDoc, fromDoc, storedDoc, diff };
 })();

@@ -54,7 +54,7 @@ Object.assign(onClick, {
   },
   confirmcatdel(t, id) {
     S.categories = S.categories.filter(c => c.id !== id); S.items.forEach(it => it.cats = it.cats.filter(c => c !== id));
-    S.trip.cats = S.trip.cats.filter(c => c !== id); save(); closeModal(); render();
+    trips().forEach(t => { t.cats = t.cats.filter(c => c !== id); }); save(); closeModal(); render();
   },
   catitems(t, id) { ui.catItems = { id, search: '' }; openModal(catItemsModal()); },
   ciitem(t, id) {

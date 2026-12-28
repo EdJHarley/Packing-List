@@ -81,6 +81,24 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       }
       await openMug(); for (let i = 0; i < 3; i++) await p.click('.modal [data-action=eamount][data-d="-1"]'); await p.click('.modal .primary'); assert.equal(await stored(), undefined);
     }],
+    ['trips: add, switch, delete, undo', async () => {
+      await open({ width: 390, height: 844 }); const bar = () => p.locator('.tripbtn:not(.new)').allInnerTexts(), before = await bar(); assert.equal(before.length, 2);
+      await p.click('[data-action=newtrip]'); await shot('phone-newtrip'); await p.fill('#tname', 'Peak <b>'); await p.click('.modal [data-cat=clothes]'); await p.click('[data-action=confirmnewtrip]');
+      assert.equal(await p.locator('.tripbtn[aria-current] b').textContent(), 'Peak <b>'); assert.equal(await p.locator('.is-packed').count(), 0); await shot('phone-trips'); await fits('three trips');
+      await p.locator('.row .nn').first().click(); await p.click('.tripbtn:has-text("Lisbon")'); await p.click('[data-action=undo]'); assert.equal(await p.evaluate(() => Object.values(S.others.find(t => t.name.startsWith('Peak')).states).some(s => s.nn)), false);
+      assert.deepEqual((await bar()).slice(0, 2), before); await p.click('.tripbtn:has-text("Peak")'); await p.click('[data-action=deltrip]'); await shot('phone-deltrip'); await p.click('[data-action=confirmdeltrip]');
+      assert.deepEqual(await bar(), before); await p.click('[data-action=undo]'); assert.equal((await bar()).length, 3); await p.reload(); await p.waitForSelector('.row'); assert.equal((await bar()).length, 3);
+      for (let i = 0; i < 3; i++) { await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); }
+      assert.match((await bar()).join(), /^Unnamed trip/); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Rome'); await p.click('[data-action=confirmnewtrip]'); assert.equal((await bar()).length, 1);
+    }],
+    ['the usual amount applies to every trip, and a change on one trip stays there', async () => {
+      const val = () => row(p, 'Mug').locator('.val').textContent(), go = n => p.click(`.tripbtn:has-text("${n}")`);
+      const usual = async (d, n) => { await tab(p, 'master'); await p.click('.mrow:has-text("Mug")'); for (let i = 0; i < n; i++) await p.click(`.modal [data-action=eamount][data-d="${d}"]`); await p.click('.modal .primary'); await tab(p, 'trip'); };
+      await tab(p, 'master'); await p.click('[data-action=additem]'); await p.fill('#ename', 'Mug'); await p.click('.modal [data-action=erule]:has-text("Choose each trip")'); await p.click('.modal [data-action=eess]'); await p.click('.modal .primary');
+      await usual(1, 3); assert.equal(await val(), '4'); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Oslo'); await p.click('[data-action=confirmnewtrip]'); assert.equal(await val(), '4');
+      await row(p, 'Mug').locator('[data-d="1"]').click(); assert.equal(await val(), '5'); await go('Rome'); assert.equal(await val(), '4');
+      await usual(1, 2); assert.equal(await val(), '6'); await go('Oslo'); assert.equal(await val(), '5'); await p.click('[data-action=qtyreset]'); assert.equal(await val(), '6');
+    }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
       assert.equal(await p.locator('table.preview tbody tr').count(), 3); assert.equal(await p.locator('.warn').count(), 0);

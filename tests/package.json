@@ -1,9 +1,10 @@
 {
   "private": true,
   "scripts": {
+    "stored": "node stored.js",
     "ui": "node ui.js",
     "emulated": "firebase emulators:exec --project demo-pack \"node rules.js && node sync.js\"",
-    "test": "npm run ui && npm run emulated"
+    "test": "npm run stored && npm run ui && npm run emulated"
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
