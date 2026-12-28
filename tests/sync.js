@@ -34,6 +34,14 @@ const assert = require('assert'), { serve, route, launch, run, row, tab, setting
       await settings(A, 'rules'); await A.click('.rmain >> nth=1'); await A.fill('[name=name]', 'Loads'); await A.fill('[name=extra]', '4'); await A.click('.modal .primary');
       await settings(B, 'rules'); await B.waitForSelector('text=1 per night, plus 4'); await B.click('[data-s=cats]'); assert.equal(await B.locator('.catrow:not(.fixed)').count(), 1);
     }],
+    ['a category and a usual amount set in the item pop-up sync, and clearing the amount does too', async () => {
+      const edit = async (p, steps) => { await tab(p, 'master'); await p.click('.mrow >> nth=0'); await steps(); await p.click('.modal .primary'); };
+      const step = d => A.click(`.modal [data-action=eamount][data-d="${d}"]`);
+      await edit(A, async () => { await A.click('.modal [data-action=erule]:has-text("Choose each trip")'); await step(1); await step(1); await A.fill('.modal [name=newcat]', 'Popup'); await A.keyboard.press('Enter'); });
+      await tab(B, 'master'); await B.waitForSelector('.mrow:has-text("Popup"):has-text("Choose each trip: 3")');
+      await edit(A, async () => { await step(-1); await step(-1); }); await B.waitForFunction(() => !S.items.some(it => 'amount' in it));
+      assert.equal(await B.locator('.mrow:has-text("Popup"):has-text("Choose each trip")').count(), 1);
+    }],
     ['another person gets their own empty list', async () => { F = await device('Pal@example.com'); await F.waitForSelector('text=Your master list is empty'); }],
     ["their list syncs across their devices only", async () => {
       await importText(F, 'Snorkel\nFlippers'); F2 = await device('Pal@example.com'); await tab(F2, 'master'); await F2.waitForSelector('.mrow:has-text("Snorkel")');

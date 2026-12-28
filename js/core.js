@@ -73,8 +73,11 @@ function groupFor(it) {
 }
 
 function defaultQty(it) {
-  return it.extra ? 1 : ruleQty(ruleOf(it), S.trip.nights);
+  return it.extra ? 1 : ownAmount(it) ?? ruleQty(ruleOf(it), S.trip.nights);
 }
+/* An item on a "Set number" rule can have its own starting amount instead of the rule's */
+const ownAmount = it => ruleOf(it).kind === 'fixed' ? it.amount : undefined;
+const setAmount = (it, n) => { if (n) it.amount = n; else delete it.amount; return it; };
 
 function qtyOf(it) { const s = st(it.id); return s.qty ?? defaultQty(it); }
 

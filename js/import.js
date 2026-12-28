@@ -30,10 +30,13 @@ function previewView() {
 function ruleLabel(x) {
   if (!x) return '';
   if (x.unknown) return `<span class="warn">“${esc(x.unknown)}” not recognised</span>`;
-  return x.id ? esc((S.rules.find(r => r.id === x.id) || plainRule()).name) : `Always ${x.fixed}`;
+  return x.id ? esc(ruleText({ rule: x.id, amount: x.amount })) : `Always ${x.fixed}`;
 }
 
-/* A quantity cell can hold the name of a rule or a plain number. */
+/* The same words as in the Quantity column of a download, such as "Choose each trip: 4" for an item with its own amount */
+const ruleText = it => ruleOf(it).name + (ownAmount(it) ? `: ${it.amount}` : '');
+
+/* A quantity cell can hold the name of a rule, that name with an amount, or a plain number. */
 function readRule(text) {
   const t = squash(text); if (!t) return null;
   const old = { one: 'one', 'nights+1': 'nights1', nights: 'nights', pernight: 'nights', choose: 'pick' }[t];
@@ -44,6 +47,8 @@ function readRule(text) {
     const same = S.rules.find(r => r.kind === 'fixed' && r.amount === Number(t));
     return same ? { id: same.id } : { fixed: Number(t) };
   }
+  const own = String(text).match(/^(.+):\s*([1-9]\d?)\s*$/), base = own && S.rules.find(r => r.kind === 'fixed' && squash(r.name) === squash(own[1]));
+  if (base) return { id: base.id, amount: Number(own[2]) };
   return { unknown: String(text).slice(0, 40) };
 }
 
@@ -149,17 +154,17 @@ function applyImport(replace) {
     if (!r) { r = { ...PackingSync.newRule(), id: uid(), name: `Always ${x.fixed}`, kind: 'fixed', amount: x.fixed }; S.rules.push(r); }
     return r.id;
   };
-  const rows = ui.preview.rows.map(r => ({ r, was: S.items.find(it => it.name.toLowerCase() === r.name.toLowerCase()), cats: r.cats.map(ensureCat), rule: ruleId(r.rule) }));
+  const rows = ui.preview.rows.map(r => ({ r, was: S.items.find(it => it.name.toLowerCase() === r.name.toLowerCase()), cats: r.cats.map(ensureCat), rule: ruleId(r.rule), own: r.rule && r.rule.amount }));
   if (replace) {
     const keep = new Set(rows.map(x => x.was && x.was.id));
     S.items.forEach(it => { if (!keep.has(it.id)) delete S.trip.states[it.id]; });
-    S.items = rows.map(({ r, was, cats, rule }) => ({ id: was ? was.id : uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }));
+    S.items = rows.map(({ r, was, cats, rule, own }) => setAmount({ id: was ? was.id : uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }, own));
   } else {
     if (S.items.length + rows.filter(x => !x.was).length > MAX_ITEMS) { toast(FILE_PROBLEMS['too-many']); restore(before); return; }
-    rows.forEach(({ r, was, cats, rule }) => {
-      if (!was) { S.items.push({ id: uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }); added++; return; }
+    rows.forEach(({ r, was, cats, rule, own }) => {
+      if (!was) { S.items.push(setAmount({ id: uid(), name: r.name, note: r.note, rule: rule || plainRule().id, essential: !!r.essential, cats }, own)); added++; return; }
       was.cats = [...new Set([...was.cats, ...cats])];
-      if (rule) was.rule = rule;
+      if (rule) { if (own || rule !== was.rule) setAmount(was, own); was.rule = rule; }
       if (r.note) was.note = r.note;
       if (r.essential !== undefined) was.essential = r.essential;
     });
@@ -199,7 +204,7 @@ Object.assign(onClick, {
   confirmreplace() { applyImport(true); },
   template() { download('packing-list-template.xlsx', workbook([['Passport', 'Documents; Hand luggage', plainRule().name, 'No', 'Check expiry date'], ['Socks', 'Clothes', (S.rules.find(r => r.kind === 'nights') || plainRule()).name, 'Yes', ''], ['Sun cream', 'Toiletries; Beach', plainRule().name, 'No', '']])); },
   export() {
-    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleOf(it).name, it.essential ? 'Yes' : 'No', it.note])));
+    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleText(it), it.essential ? 'Yes' : 'No', it.note])));
     toast('Master list downloaded');
   },
 });

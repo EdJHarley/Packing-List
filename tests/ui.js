@@ -50,6 +50,37 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.fill('.catrow:last-of-type .input', 'Angling'); await p.keyboard.press('Tab'); await p.click('[aria-label="Choose items in Essentials"]'); await p.click('.pick:has-text("Rod")'); await p.click('.modal .primary');
       assert.equal((await items()).find(i => i.name === 'Rod').essential, true); await p.evaluate(() => render()); await p.click('[aria-label="Delete Angling"]'); await p.click('[data-action=confirmcatdel]'); assert.deepEqual((await items()).find(i => i.name === 'Rod').cats, []);
     }],
+    ['categories: add from the item pop-up', async () => {
+      const cats = name => p.evaluate(n => S.items.find(i => i.name === n).cats.map(catName).sort(), name), count = () => p.evaluate(() => S.categories.length);
+      await tab(p, 'master'); const before = await count(); await p.click('.mrow:has-text("Mug")'); await p.fill('.modal [name=note]', 'Blue one');
+      await p.fill('.modal [name=newcat]', 'Sailing'); await p.keyboard.press('Enter'); assert.equal(await p.getAttribute('.modal .chip:has-text("Sailing")', 'aria-pressed'), 'true');
+      assert.equal(await p.inputValue('.modal [name=note]'), 'Blue one'); assert.equal(await p.locator('[data-input=mfilter] option:has-text("Sailing")').count(), 1);
+      await p.fill('.modal [name=newcat]', 'essentials'); await p.click('.modal .quickadd .btn'); await p.waitForSelector('.toast:has-text("Essential switch")');
+      await p.fill('.modal [name=newcat]', 'sailing'); await p.click('.modal .quickadd .btn'); assert.equal(await count(), before + 1);
+      await p.locator('.modal .quickadd').scrollIntoViewIfNeeded(); await shot('phone-itemcat'); await fits('item pop-up');
+      await p.fill('.modal [name=newcat]', 'Boat'); await p.click('.modal .primary'); // typed, but Add not pressed
+      assert.deepEqual(await cats('Mug'), ['Boat', 'Food', 'Sailing']); await settings(p, 'cats'); assert.equal(await p.locator('[aria-label="Choose items in Boat"]').textContent(), '1 item');
+      await p.reload(); await p.waitForSelector('.main'); assert.deepEqual(await cats('Mug'), ['Boat', 'Food', 'Sailing']);
+    }],
+    ["an item's own usual amount: set, trip, Excel, clear", async () => {
+      const val = () => row(p, 'Mug').locator('.val').textContent(), openMug = async () => { await tab(p, 'master'); await p.click('.mrow:has-text("Mug")'); };
+      const stored = () => p.evaluate(() => { const S2 = PackingSync.fromDoc(JSON.parse(JSON.stringify(PackingSync.toDoc(S)))); return S2.items.find(i => i.name === 'Mug').amount; });
+      await openMug(); await p.click('.modal [data-action=erule]:has-text("Nights + 1")'); assert.equal(await p.locator('.modal .amount').count(), 0);
+      await p.click('.modal [data-action=erule]:has-text("Choose each trip")'); assert.equal(await p.textContent('.modal .amount .val'), '1'); assert.equal(await p.isDisabled('.modal [data-action=eamount][data-d="-1"]'), true);
+      for (let i = 0; i < 3; i++) await p.click('.modal [data-action=eamount][data-d="1"]');
+      await p.locator('.modal .amount').scrollIntoViewIfNeeded(); await shot('phone-amount'); await fits('item pop-up'); await p.click('.modal .primary'); await shot('phone-amount-list');
+      assert.equal(await p.textContent('.mrow:has-text("Mug") .mrule'), 'Choose each trip: 4'); assert.equal(await stored(), 4);
+      await p.evaluate(() => { S.trip.cats = S.categories.map(c => c.id); save(); }); await tab(p, 'trip'); assert.equal(await val(), '4');
+      await row(p, 'Mug').locator('[data-d="1"]').click(); assert.equal(await val(), '5'); await p.click('[data-action=qtyreset]'); assert.equal(await val(), '4');
+      const before = await items(); await settings(p, 'general'); const f = await save('export');
+      for (const how of ['doimport', 'replace']) {
+        await settings(p, 'general'); await upload('mine.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
+        assert.equal(await p.locator('.warn').count(), 0); assert.equal(await p.locator('table.preview td:has-text("Choose each trip: 4")').count(), 1);
+        if (how === 'replace') { await p.click('[data-action=askreplace]'); await p.click('[data-action=confirmreplace]'); } else await p.click('[data-action=doimport]');
+        assert.deepEqual(await items(), before);
+      }
+      await openMug(); for (let i = 0; i < 3; i++) await p.click('.modal [data-action=eamount][data-d="-1"]'); await p.click('.modal .primary'); assert.equal(await stored(), undefined);
+    }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
       assert.equal(await p.locator('table.preview tbody tr').count(), 3); assert.equal(await p.locator('.warn').count(), 0);

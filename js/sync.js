@@ -1,6 +1,6 @@
 /* Sign-in and sync through Firebase. The other files talk only to window.PackingSync.
    Everything for one person lives in one document, users/{uid}:
-     items      { itemId: { name, note, rule, essential, cats, at } }
+     items      { itemId: { name, note, rule, essential, cats, at, amount } }   amount: only if the item has its own, otherwise its rule's
      categories { categoryId: { name, color, pos } }
      trip       { id, name, nights, cats }
      rules      { ruleId: { name, kind, amount, every, extra, max, pos } }
@@ -36,7 +36,7 @@ function emptyState() {
 function toDoc(S) {
   const d = { items: {}, categories: {}, rules: {}, trip: { id: S.trip.id, name: S.trip.name, nights: S.trip.nights, cats: [...S.trip.cats] }, packing: {} };
   const stamp = (list, out, pick) => { let last = 0; list.forEach(x => { x.at ??= Math.max(Date.now(), last + 1); last = Math.max(last, x.at); out[x.id] = pick(x); }); };
-  stamp(S.items, d.items, it => ({ name: it.name, note: it.note || '', rule: it.rule || 'one', essential: !!it.essential, cats: [...it.cats], at: it.at }));
+  stamp(S.items, d.items, it => ({ name: it.name, note: it.note || '', rule: it.rule || 'one', essential: !!it.essential, cats: [...it.cats], at: it.at, ...(it.amount && { amount: it.amount }) }));
   S.categories.forEach((c, pos) => { d.categories[c.id] = { name: c.name, color: c.color, pos }; });
   S.rules.forEach((r, pos) => { const { name, kind, amount, every, extra, max } = { ...newRule(), ...r }; d.rules[r.id] = { name, kind, amount, every, extra, max, pos }; });
   const states = {}, extras = {};
