@@ -97,6 +97,9 @@
 .nn svg{width:18px;height:18px}
 .quickadd{display:flex;gap:8px;margin-top:22px}
 .quickadd .input{flex:1;min-width:0}
+.field .quickadd{margin-top:4px}
+.amount{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
+.amount small{display:block;color:var(--muted);font-size:14px;line-height:1.35}
 .quickadd-note{font-size:14px;line-height:1.45;color:var(--muted);margin:8px 0 0;max-width:62ch}
 .nnsec{margin-top:26px}
 .nnsec summary{cursor:pointer;min-height:44px;font-weight:550;list-style:none;display:flex;align-items:center;gap:8px}

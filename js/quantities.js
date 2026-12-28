@@ -23,7 +23,7 @@ function ruleQty(r, nights) {
 }
 
 function rulesView() {
-  return `<p class="help">These are the choices for how many of an item to pack. Changing one updates every item that uses it. You can still change the number for a single trip.</p>
+  return `<p class="help">These are the choices for how many of an item to pack. Changing one updates every item that uses it, except items with their own amount. You can still change the number for a single trip.</p>
     <div class="sheet">${S.rules.map((r, i) => `<div class="rrow">
       <button class="rmain" data-action="editrule" data-id="${r.id}"><span>${esc(r.name)}<small>${describeRule(r)}, used by ${plural(S.items.filter(it => ruleOf(it) === r).length, 'item')}</small></span></button>
       <button class="iconbtn" data-action="ruleup" data-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(r.name)} up">${I.up}</button>
