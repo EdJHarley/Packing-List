@@ -5,6 +5,7 @@
      trip       { id, name, nights, cats }, the trip that's open. Its id is 'none' when there are no trips
      rules      { ruleId: { name, kind, amount, every, extra, max, pos } }
      packing    { tripId: { name, nights, cats, at, states: { itemId: {...} }, extras: { itemId: { name, at } } } }, every trip
+                states hold bed, packed, nn (not needed), qty, and add: on this trip although its categories weren't picked
      templateAt when this person copied the template, or absent if they haven't
    People already have lists saved in this shape. Add fields, but never rename, remove or reuse one:
    tests/stored.js checks that. Opening the site never writes to an existing record.
@@ -53,7 +54,7 @@ function toDoc(S) {
     const states = {}, extras = {};
     Object.entries(t.states).forEach(([id, s]) => {
       const o = {};
-      ['bed', 'packed', 'nn'].forEach(k => { if (s[k]) o[k] = true; });
+      ['bed', 'packed', 'nn', 'add'].forEach(k => { if (s[k]) o[k] = true; });
       if (s.qty != null) o.qty = s.qty;
       if (Object.keys(o).length) states[id] = o;
     });

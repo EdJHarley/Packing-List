@@ -120,6 +120,9 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 /* Name, then Not needed, then Packed. The buttons in a heading do the whole category. */
 .chead,.crow{display:grid;grid-template-columns:minmax(0,1fr) 82px 70px;gap:6px;align-items:center;overflow-wrap:anywhere}
 .cgroup{margin-bottom:20px}
+.crest{margin:28px 0 14px;padding:12px 14px;border-radius:var(--radius);background:var(--sunk)}
+.crest h3{margin:0;font-size:16px;font-weight:600}
+.crest p{margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
 .chead{border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:4px}
 .chead h3{margin:0;font-size:17px;line-height:1.25;font-weight:600;display:flex;align-items:baseline;gap:8px}
 .crow{min-height:48px;padding-block:3px}

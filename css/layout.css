@@ -93,6 +93,8 @@ textarea.input{min-height:180px;resize:vertical;font-family:ui-monospace,Consola
 @media (min-width:640px){.modal .actions{margin:0 -26px;padding:16px 26px 22px}}
 .modal .actions .left{margin-right:auto}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:var(--radius);padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;z-index:60;font-size:15px;box-shadow:0 6px 24px rgba(18,26,32,.22);width:max-content;max-width:calc(100% - 32px)}
+/* Above an open pop-up, so it doesn't cover the buttons at the bottom of it */
+#modal-root:not(:empty) ~ #toast-root .toast{top:calc(16px + env(safe-area-inset-top));bottom:auto}
 .toast button{border:0;background:none;color:var(--bg);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:6px 8px}
 .toast span:only-child{padding-right:6px}
 .toast button:focus-visible{outline-color:var(--bg)}

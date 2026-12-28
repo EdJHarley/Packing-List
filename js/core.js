@@ -61,7 +61,7 @@ function allTripItems(t = S.trip) {
 }
 
 function inTrip(it, t = S.trip) {
-  if (it.extra || it.essential) return true;
+  if (it.extra || it.essential || t.states[it.id]?.add) return true;
   const cs = itemCats(it);
   if (!cs.length) return true; // uncategorised items are on every trip, so none can be missed
   return cs.some(c => t.cats.includes(c));

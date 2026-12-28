@@ -133,7 +133,7 @@ Object.assign(onClick, {
   },
   delitem() {
     if (!ui.confirmDelete) { ui.confirmDelete = true; rerenderEdit(); return; }
-    const name = ui.edit.name; S.items = S.items.filter(i => i.id !== ui.edit.id); trips().forEach(t => { delete t.states[ui.edit.id]; }); save(); closeModal(); render(); toast(`${name} deleted`);
+    const { id } = ui.edit; deleteItems([id], `${(itemById(id) || ui.edit).name} deleted`);
   },
 });
 

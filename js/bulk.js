@@ -122,16 +122,19 @@ function bulkSave() {
   });
 }
 
-function bulkDelete() {
-  const gone = picked(), ids = gone.map(it => it.id), ticks = trips().map(t => [t.id, ids.filter(id => t.states[id]).map(id => [id, t.states[id]])]);
+/* Also used by the item pop-up. Undo puts items back in their places, with their ticks on every trip. */
+function deleteItems(ids, message) {
+  const gone = S.items.map((it, i) => [it, i]).filter(([it]) => ids.includes(it.id)), ticks = trips().map(t => [t.id, ids.filter(id => t.states[id]).map(id => [id, t.states[id]])]);
   S.items = S.items.filter(it => !ids.includes(it.id)); trips().forEach(t => ids.forEach(id => { delete t.states[id]; }));
-  ui.bsel = []; save(); closeModal(); render();
-  toast(`${plural(gone.length, 'item')} deleted`, () => {
-    S.items.push(...gone.filter(it => !itemById(it.id)));
+  save(); closeModal(); render();
+  toast(message, () => {
+    gone.forEach(([it, i]) => { if (!itemById(it.id)) S.items.splice(i, 0, it); });
     ticks.forEach(([id, states]) => { const t = trips().find(x => x.id === id); if (t) states.forEach(([k, s]) => { t.states[k] = s; }); });
     save(); render();
   });
 }
+
+function bulkDelete() { const ids = picked().map(it => it.id); ui.bsel = []; deleteItems(ids, `${plural(ids.length, 'item')} deleted`); }
 
 const setRule = (it, id) => { if (ruleOf(it).id !== id) setAmount(it); it.rule = id; };
 

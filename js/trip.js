@@ -238,7 +238,7 @@ document.addEventListener('toggle', e => { if (e.target.dataset?.toggle === 'nn'
 
 /* keyboard: shortcuts on the trip page (listed by keysHint), and Escape for dialogs */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
+  if (e.key === 'Escape' && modalRoot.innerHTML) { leaveModal(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || modalRoot.innerHTML || e.target.matches('input,textarea,select') || !document.getElementById('triplist')) return;
   const k = e.key.toLowerCase();
   if (k === 's' || k === 'w') { jumpCategory(k === 's' ? 1 : -1); return; }

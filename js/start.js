@@ -4,7 +4,7 @@
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-action]'); if (!t) return;
   const a = t.dataset.action;
-  if (a === 'closemodal-bg') { if (e.target === t) closeModal(); return; }
+  if (a === 'closemodal-bg') { if (e.target === t) leaveModal(); return; }
   onClick[a](t, t.dataset.id, a);
 });
 document.addEventListener('submit', e => {

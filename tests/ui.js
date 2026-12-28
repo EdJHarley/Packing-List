@@ -187,7 +187,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
     ['Check: mark items and whole categories, change back, more than once', async () => {
       for (const [name, size] of [['iphone', { width: 402, height: 874 }], ['small', { width: 320, height: 600 }], ['desktop', { width: 1280, height: 800 }]]) { await open(size); await p.click('[data-action=check]'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot(name + '-check'); await fits('check'); const over = await p.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollWidth - m.clientWidth; }); assert(over <= 0, 'check pop-up is too wide'); }
       await open({ width: 402, height: 874 }); const states = () => p.evaluate(() => JSON.stringify(allTripItems().map(i => [i.name, st(i.id).bed, st(i.id).packed, st(i.id).nn, st(i.id).qty])));
-      const left = () => p.evaluate(() => leftToPack().length), rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), before = await states(), n = await left();
+      const left = () => p.evaluate(() => unmarked().length), rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), before = await states(), n = await left();
       await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), n); assert.match(await p.textContent('.modal .lead'), new RegExp(`^${n} items not packed`)); assert.equal(await rowOf('Socks').count(), 0);
       await rowOf('Jeans').locator('.packset').click(); assert.equal(await left(), n - 1); await rowOf('Jeans').locator('.packset').click(); assert.equal(await states(), before);
       await rowOf('Jeans').locator('.packset').click(); const clothes = p.locator('.cgroup:has(h3:has-text("Clothes"))'), all = clothes.locator('.chead .nnset'); await all.click();
@@ -196,9 +196,31 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       const toil = p.locator('.cgroup:has(h3:has-text("Toiletries"))'), was = await states(); await toil.locator('.chead .packset').click(); assert.equal(await toil.locator('.crow.done').count(), await toil.locator('.crow').count()); await toil.locator('.chead .packset').click(); assert.equal(await states(), was);
       await p.click('.modal .actions .primary'); assert.match(await p.textContent('.nnsec summary'), /Not needed/); assert.equal(await row(p, 'Jumper').count(), 0); assert.equal(await row(p, 'Jeans').getAttribute('class'), 'row is-packed');
       await p.reload(); await p.waitForSelector('.row'); const again = await left(); await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), again); assert.equal(await rowOf('Jeans').count(), 0);
-      while (await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset:enabled').count()) await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset:enabled').first().click();
+      while (await p.locator('.cgroup:has(.crow:not(.done))').count()) await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset').first().click();
       assert.equal(await left(), 0); assert.match(await p.textContent('.modal .lead'), /Nothing left/); await p.click('.modal .actions .primary'); await p.waitForSelector('text=Everything is packed.'); assert.equal(await p.locator('.tripbtn:not(.new)').count(), 2);
       await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), 0); await p.click('.modal .actions .primary');
+    }],
+    ['Check covers the whole master list, and packing something from it adds it to the trip', async () => {
+      await open({ width: 402, height: 874 }); const rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), total = await p.evaluate(() => S.items.length + S.trip.extras.length - allTripItems().filter(i => markOf(i.id)).length);
+      const off = await p.evaluate(() => S.items.filter(i => !inTrip(i)).map(i => i.name)); assert(off.length > 2); const [a, b] = off; const stored = n => p.evaluate(n => PackingSync.toDoc(S).packing[S.trip.id].states[S.items.find(i => i.name === n).id], n);
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), total); assert.match(await p.textContent('.modal .lead'), new RegExp(`${total - off.length} on this trip and ${off.length} from the rest`));
+      await p.locator('.crest').scrollIntoViewIfNeeded(); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-check-rest'); await rowOf(a).locator('.packset').click(); assert.deepEqual(await stored(a), { bed: true, packed: true, add: true });
+      await rowOf(a).locator('.nnset').click(); assert.deepEqual(await stored(a), { nn: true }); await rowOf(a).locator('.nnset').click(); assert.equal(await stored(a), undefined); await rowOf(a).locator('.packset').click(); await rowOf(b).locator('.nnset').click();
+      await p.click('.modal .actions .primary'); assert.equal(await row(p, a).getAttribute('class'), 'row is-packed'); assert.equal(await row(p, b).count(), 0); await p.reload(); await p.waitForSelector('.row'); await row(p, a).locator('.bed').click(); assert.equal(await row(p, a).getAttribute('class'), 'row'); // unticked, but still on the trip
+      await p.click('[data-action=check]'); assert.equal(await rowOf(a).count(), 1); assert.equal(await rowOf(b).count(), 0); await p.click('.modal .actions .primary');
+    }],
+    ['tapping outside a pop-up keeps what was typed or chosen', async () => {
+      await open({ width: 402, height: 874 }); await tab(p, 'master'); const outside = () => p.mouse.click(200, 8), shut = async () => assert.equal(await p.locator('.modal').count(), 0);
+      await p.click('[data-action=additem]'); await outside(); await shut(); await p.click('[data-action=additem]'); await p.fill('#ename', 'Kite'); await outside(); assert.equal(await p.inputValue('#ename'), 'Kite'); await p.waitForSelector('.toast:has-text("Not saved yet")'); await shot('iphone-notsaved');
+      await p.keyboard.press('Escape'); assert.equal(await p.inputValue('#ename'), 'Kite'); await p.click('.modal .quiet'); await shut();
+      await p.click('.mrow'); await outside(); await shut(); await p.click('.mrow'); await p.click('.modal [data-action=eess]'); await outside(); assert.equal(await p.locator('.modal').count(), 1); await p.click('.modal .actions .primary'); await shut();
+      await tab(p, 'trip'); await p.click('[data-action=newtrip]'); await p.click('.modal [data-cat=clothes]'); await outside(); assert.equal(await p.getAttribute('.modal [data-cat=clothes]', 'aria-pressed'), 'true'); await p.click('.modal .quiet');
+      await p.click('[data-action=check]'); await p.locator('.cset').nth(3).click(); await p.keyboard.press('Escape'); await shut();
+    }],
+    ['a deleted item can be brought back, with its ticks and place', async () => {
+      await open({ width: 402, height: 874 }); const all = () => p.evaluate(() => JSON.stringify([S.items, trips().map(t => t.states)])); await p.evaluate(() => { const id = S.items.find(i => i.name === 'Socks').id; S.others[0].states[id] = { bed: true, packed: true, nn: false }; save(); }); const before = await all();
+      await tab(p, 'master'); await p.click('.mrow:has-text("Socks")'); await p.fill('#ename', 'Renamed'); await p.click('[data-action=delitem]'); await p.click('[data-action=delitem]'); await p.waitForSelector('.toast:has-text("Socks deleted")'); assert.notEqual(await all(), before);
+      await p.click('[data-action=undo]'); assert.deepEqual(JSON.parse(await all()), JSON.parse(before)); // whatever order the ticks are kept in
     }],
     ['Check follows a change from another device', async () => {
       await open({ width: 402, height: 874 }); await p.click('[data-action=check]'); const n = await p.locator('.crow').count();
