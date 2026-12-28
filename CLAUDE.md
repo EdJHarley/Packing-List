@@ -22,6 +22,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Who can read and write what, size limits | `firestore.rules` |
 | Pop-ups and toasts | `js/dialogs.js` |
 | Colours / shared parts / pages | `css/theme.css` / `css/layout.css` / `css/pages.css` |
+| Sizes and spacing on phones (loaded last, so it wins over the three above) | `css/phone.css` |
 | The font (stored on the site, not fetched from Google) | `fonts/`, loaded by `css/theme.css` |
 
 ## Rules

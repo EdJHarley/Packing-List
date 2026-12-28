@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
   const upload = (name, buffer) => p.setInputFiles('input[type=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
   const save = async action => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-action=${action}]`)]); const f = path.join(SHOTS || os.tmpdir(), d.suggestedFilename()); await d.saveAs(f); return f; };
   const items = () => p.evaluate(() => S.items.map(({ at, id, ...it }) => ({ ...it, cats: it.cats.map(catName).sort(), rule: ruleOf(it).name })).sort(byName));
-  const sizes = { phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
+  const sizes = { iphone16pro: [{ width: 402, height: 874 }], phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
   await run([
     ...Object.entries(sizes).map(([name, args]) => [`every page fits: ${name}`, async () => {
       await open(...args); await shot(name + '-trip'); await fits('trip');
