@@ -17,9 +17,37 @@ function leaveModal() {
 
 function openModal(html) {
   lastFocus = document.activeElement; changed = false;
-  modalRoot.innerHTML = `<div class="backdrop" data-action="closemodal-bg"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
-  const f = modalRoot.querySelector('input,button.primary,button'); if (f) f.focus();
+  modalRoot.innerHTML = `<div class="backdrop" data-action="closemodal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  let f = modalRoot.querySelector('input,button.primary,button');
+  // On a phone, only a box that has to be filled in brings the keyboard up by itself
+  if (f?.matches('input') && matchMedia('(hover: none)').matches && !(f.required && !f.value)) f = modalRoot.querySelector('.modal');
+  if (f) f.focus();
+  fitModal();
 }
+
+/* The page behind a pop-up stays still. layout.css stops it scrolling; iPhones also need this, or a swipe past the end
+   of the pop-up, or on the dark area around it, moves the page. */
+let touchFrom = null;
+modalRoot.addEventListener('touchstart', e => { touchFrom = e.touches[0].clientY; }, { passive: true });
+modalRoot.addEventListener('touchmove', e => {
+  if (e.touches.length > 1 || !e.cancelable) return;
+  const dy = e.touches[0].clientY - touchFrom;
+  const moves = el => /auto|scroll/.test(getComputedStyle(el).overflowY) && (dy > 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  for (let el = e.target; el && el !== modalRoot; el = el.parentElement) if (moves(el)) return;
+  e.preventDefault();
+}, { passive: false });
+
+/* Keeps the pop-up, and its buttons, above a phone's keyboard */
+function fitModal() {
+  const v = window.visualViewport, b = modalRoot.firstElementChild; if (!v || !b) return;
+  const keyboard = v.scale < 1.05 && document.documentElement.clientHeight - v.height > 120;
+  b.style.top = keyboard ? `${v.offsetTop}px` : ''; b.style.height = keyboard ? `${v.height}px` : ''; b.style.bottom = keyboard ? 'auto' : '';
+  const m = b.firstElementChild, el = document.activeElement; if (!keyboard || !m.contains(el) || !el.matches('input,textarea')) return;
+  const under = el.getBoundingClientRect().bottom + 12 - (m.querySelector('.actions') || m).getBoundingClientRect().top;
+  if (m.querySelector('.actions') && under > 0) m.scrollTop += under;
+}
+window.visualViewport?.addEventListener('resize', fitModal);
+window.visualViewport?.addEventListener('scroll', fitModal);
 
 function setModal(html) { const m = modalRoot.querySelector('.modal'); if (m) m.innerHTML = html; }
 

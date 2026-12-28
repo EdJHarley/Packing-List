@@ -2,8 +2,8 @@ const assert = require('assert'), fs = require('fs'), os = require('os'), path =
 const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
 (async () => {
   const browser = await launch(), errors = []; let p;
-  const open = async (viewport, colorScheme = 'light') => {
-    const c = await browser.newContext({ viewport, colorScheme }); await route(c); p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
+  const open = async (viewport, colorScheme = 'light', more = {}) => { // rows leave at once unless a check asks for movement
+    const c = await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', ...more }); await route(c); p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.goto('file://' + path.join(SITE, 'index.html')); await p.click('[data-action=signin]'); await p.waitForSelector('.row');
   };
   const fits = async what => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${what} is ${over}px too wide`); };
@@ -134,16 +134,17 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.click('[data-action=newtrip]'); assert.equal(await p.locator('.tplpick').count(), 0); await p.click('.modal .quiet');
       await row(p, 'Jeans').locator('.nn').click(); await row(p, 'Socks').locator('.stepper [data-d="1"]').click(); await p.fill('.quickadd input', 'Kite'); await p.keyboard.press('Enter'); await row(p, 'Kite').locator('.stepper [data-d="1"]').click(); await row(p, 'Kite').locator('.tick.packed').click();
       const packed = await p.locator('.is-packed').count(), first = await setup(); await p.click('[data-action=savetpl]'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-savetpl'); await fits('save trip template'); await p.fill('#tplname', 'City <b>'); await p.keyboard.press('Enter'); assert.match(await line(), /From City <b>/);
-      await reload(); await start('City <b>'); assert.equal(await p.inputValue('.trip-name'), 'City <b>'); assert.equal(await setup(), first); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0); assert.equal(await row(p, 'Kite').locator('.val').textContent(), '2'); assert.equal(await row(p, 'Jeans').count(), 0); assert.doesNotMatch(await line(), /changed/);
+      await reload(); await start('City <b>'); assert.equal(await p.inputValue('.trip-name'), 'City <b>'); assert.equal(await setup(), first); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0); assert.equal(await row(p, 'Kite').locator('.val').textContent(), '2'); assert.equal(await row(p, 'Jeans').count(), 0); assert.doesNotMatch(await line(), /added|removed|Update/);
       // Check still asks about what the template left out, and remembers the answer
       const check = () => p.click('[data-action=check]'), jeans = p.locator('.crow', { has: p.locator('.nm:text-is("Jeans")') }), done = () => p.click('.modal .actions .primary'); await check();
       assert.equal(await p.locator('.crow').count(), await p.evaluate(() => S.items.length + S.trip.extras.length)); assert.match(await jeans.textContent(), /Left out by the trip template/);
-      await jeans.locator('.nnset').click(); assert.equal(await jeans.locator('.nnset').getAttribute('aria-pressed'), 'true'); await jeans.locator('.nnset').click(); assert.match(await jeans.textContent(), /Left out/); await jeans.locator('.nnset').click(); await done(); assert.doesNotMatch(await line(), /changed/);
+      await jeans.locator('.nnset').click(); assert.equal(await jeans.locator('.nnset').getAttribute('aria-pressed'), 'true'); await jeans.locator('.nnset').click(); assert.match(await jeans.textContent(), /Left out/); await jeans.locator('.nnset').click(); await done(); assert.doesNotMatch(await line(), /added|removed|Update/);
       await reload(); await check(); assert.equal(await jeans.count(), 0); await done();
       // nights and ticks aren't changes, items are
-      await p.click('[data-action=nights][data-d="1"]'); await row(p, 'Socks').locator('.tick.bed').click(); assert.doesNotMatch(await line(), /changed/); await row(p, 'Jumper').locator('.nn').click(); assert.match(await line(), /changed/);
-      const saved = () => p.evaluate(() => JSON.stringify(S.templates)), was = await saved(); await p.click('[data-action=savetpl]'); await p.click('[data-action=updatetpl]'); assert.notEqual(await saved(), was); assert.doesNotMatch(await line(), /changed/);
-      await p.click('[data-action=undo]'); assert.equal(await saved(), was); await p.click('[data-action=savetpl]'); await p.click('[data-action=updatetpl]');
+      await p.click('[data-action=nights][data-d="1"]'); await row(p, 'Socks').locator('.tick.bed').click(); await row(p, 'Socks').locator('.stepper [data-d="1"]').click(); assert.doesNotMatch(await line(), /added|removed|Update/); await row(p, 'Jumper').locator('.nn').click(); assert.match(await line(), /: 1 item removed/);
+      await p.fill('.quickadd input', 'Drone'); await p.keyboard.press('Enter'); assert.match(await line(), /: 1 item added, 1 removed/); await shot('iphone-updatetpl'); await fits('update trip template');
+      const saved = () => p.evaluate(() => JSON.stringify(S.templates)), was = await saved(); await p.click('[data-action=updatetpl]'); assert.notEqual(await saved(), was); assert.doesNotMatch(await line(), /added|removed|Update/);
+      await p.click('[data-action=undo]'); assert.equal(await saved(), was); await p.click('[data-action=updatetpl]');
       await p.click('.tripbtn:has-text("Lisbon")'); assert.equal(await setup(), first); assert.equal(await p.locator('.is-packed').count(), packed); // the first trip didn't change
       await p.click('.tripbtn:has-text("City")'); await p.click('[data-action=savetpl]'); await p.fill('#tplname', 'city <B>'); await p.keyboard.press('Enter'); await p.waitForSelector('.toast:has-text("already have")'); await p.fill('#tplname', 'Hike'); await p.keyboard.press('Enter'); assert.match(await line(), /From Hike/);
       // things deleted since are left out, and a trip-only item that joined the master list is used from there
@@ -155,11 +156,11 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
     ['a trip-only item: flagged, and moved to the master list with its ticks', async () => {
       await open({ width: 402, height: 874 }); await p.fill('.quickadd input', 'Gonk'); await p.keyboard.press('Enter'); const r = row(p, 'Gonk'); assert.equal(await r.locator('.only').count(), 1); assert.equal(await row(p, 'Socks').locator('.only').count(), 0);
       await r.locator('.stepper [data-d="1"]').click(); await r.locator('.tick.bed').click(); const n = await p.evaluate(() => S.items.length), before = await p.evaluate(() => JSON.stringify([S.trip.extras, allTripItems().filter(i => i.extra).map(i => st(i.id))]));
-      await r.locator('button.nm').click(); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-triponly'); await fits('trip-only pop-up'); await p.click('[data-action=extramove]'); assert.equal(await p.inputValue('#ename'), 'Gonk');
+      await r.locator('.rowedit').click(); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-triponly'); await fits('trip-only pop-up'); await p.click('[data-action=extramove]'); assert.equal(await p.inputValue('#ename'), 'Gonk');
       await p.click('.modal [data-action=ecat] >> text="Camping"'); await p.click('.modal .actions .primary'); // a category this trip doesn't have
       assert.equal(await p.evaluate(() => S.items.length), n + 1); assert.equal(await r.count(), 1); assert.equal(await r.locator('.only').count(), 0); assert.equal(await r.locator('.tick.bed').getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => { const i = S.items.at(-1); return [i.name, S.trip.states[i.id].qty].join(); }), 'Gonk,2');
       await p.click('[data-action=undo]'); assert.equal(await p.evaluate(() => S.items.length), n); assert.equal(await p.evaluate(() => JSON.stringify([S.trip.extras, allTripItems().filter(i => i.extra).map(i => st(i.id))])), before);
-      await p.fill('.quickadd input', 'Passport'); await p.keyboard.press('Enter'); await p.locator('.row:has(.only) button.nm:text-is("Passport")').click(); await p.click('[data-action=extramove]'); await p.click('.modal .actions .primary'); await p.waitForSelector('.dups'); await p.click('[data-action=dupback]'); assert.equal(await p.textContent('.modal h2'), 'Move to master list'); await p.click('.modal [data-action=closemodal]');
+      await p.fill('.quickadd input', 'Passport'); await p.keyboard.press('Enter'); await p.locator('.row:has(.only):has(.nm:text-is("Passport")) .rowedit').click(); await p.click('[data-action=extramove]'); await p.click('.modal .actions .primary'); await p.waitForSelector('.dups'); await p.click('[data-action=dupback]'); assert.equal(await p.textContent('.modal h2'), 'Move to master list'); await p.click('.modal [data-action=closemodal]');
     }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
@@ -315,6 +316,49 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
         [good.replace('"items": {', '"items": { "__proto__": {"name":"x"},'), 'damaged'], [G(o => { first(o).note = 'x'.repeat(1.1e6); }), 'too large']];
       for (const [body, message] of cases) { await p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; }); await p.setInputFiles('[data-input=backupfile]', { name: 'b.json', mimeType: '', buffer: Buffer.from(body) }); await p.waitForSelector(`.toast:has-text("${message}")`, { timeout: 4000 }).catch(() => { throw new Error(`${message}: ${body.slice(0, 80)}`); }); assert.equal(await p.locator('.modal').count(), 0); }
       assert.equal(await p.evaluate(() => JSON.stringify(S)), before);
+    }],
+    ['search on the trip page', async () => {
+      for (const [name, size] of [['desktop', { width: 1280, height: 800 }], ['iphone', { width: 402, height: 874 }]]) {
+        await open(size); const rows = () => p.locator('.row .nm').allTextContents(), all = await rows(), box = '[data-input=tripsearch]';
+        await p.locator('.ghead').first().click(); await p.fill(box, 'PASSP'); assert.deepEqual(await rows(), ['Passport']); assert.equal(await p.locator('.setup').isVisible(), name === 'desktop'); await shot(name + '-search'); await fits('search');
+        assert.equal(await p.evaluate(() => document.activeElement.dataset.input), 'tripsearch'); await row(p, 'Passport').locator('.tick.bed').click(); assert.deepEqual(await rows(), ['Passport']); assert.equal(await p.inputValue(box), 'PASSP');
+        await p.fill(box, 'snork'); assert.equal(await p.locator('.nnrow').isVisible(), true); await p.fill(box, 'zzz<b>'); await p.waitForSelector('text=Nothing on this trip matches “zzz<b>”');
+        await p.click('[data-action=cleartripsearch]'); assert.equal(await p.inputValue(box), ''); await p.locator('.ghead').first().click(); assert.deepEqual(await rows(), all); assert.equal(await p.locator('.nnsec[open]').count(), 0);
+        await p.fill(box, 'pass'); await p.click('.tripbtn:has-text("Lake")'); assert.equal(await p.inputValue(box), '');
+      }
+    }],
+    ['not needed items show their categories', async () => {
+      await p.click('.tripbtn:has-text("Lisbon")'); await p.click('.nnsec summary'); assert.match(await p.locator('.nnrow:has-text("Smart shirt")').textContent(), /Clothes/); await p.locator('.nnsec').scrollIntoViewIfNeeded(); await shot('iphone-notneeded'); await fits('not needed');
+    }],
+    ['take a category off the trip from its heading', async () => {
+      await open({ width: 402, height: 874 }); const cats = () => p.evaluate(() => S.trip.cats.join()), before = await cats(), states = await p.evaluate(() => JSON.stringify(S.trip.states)), items = await p.evaluate(() => S.items.length);
+      assert.equal(await p.locator('.catoff').count(), await p.evaluate(() => tripGroups(shownItems()).filter(([k]) => !k.startsWith('_')).length)); await p.click('.catoff[data-cat=beach]');
+      assert.equal(await cats(), before.replace(',beach', '')); assert.equal(await row(p, 'Beach towel').count(), 0); assert.equal(await p.evaluate(() => S.items.length), items); await p.click('[data-action=undo]'); assert.equal(await row(p, 'Beach towel').count(), 1); assert.equal(await p.evaluate(() => JSON.stringify(S.trip.states)), states);
+      await p.click('.catoff[data-cat=clothes]'); assert.match(await p.textContent('.toast'), /stay/); await row(p, 'Socks').waitFor(); assert.equal(await row(p, 'Jeans').count(), 0); assert.equal(await p.locator('.catoff[data-cat=clothes]').count(), 0); // essentials stay
+    }],
+    ['item pop-up on a phone: only from the pencil, on both pages', async () => {
+      await open({ width: 402, height: 874 }, 'light', { hasTouch: true, isMobile: true }); await row(p, 'Jeans').locator('.nm').tap(); assert.equal(await p.locator('.modal').count(), 0);
+      await row(p, 'Jeans').locator('.rowedit').tap(); assert.equal(await p.inputValue('#ename'), 'Jeans'); assert.equal(await p.evaluate(() => document.activeElement.className), 'modal'); await shot('iphone-tripitem'); await fits('item pop-up');
+      await p.locator('.modal [data-action=ecat] >> text="Tech"').tap(); await p.locator('.modal [data-action=erule]:has-text("Nights + 1")').tap(); await p.locator('.modal .actions .primary').tap();
+      assert.equal(await row(p, 'Jeans').locator('.val').textContent(), '5'); assert.deepEqual(await p.evaluate(() => S.items.find(i => i.name === 'Jeans').cats.sort()), ['clothes', 'tech']);
+      await tab(p, 'left'); await row(p, 'Jeans').locator('.rowedit').tap(); for (const c of ['Clothes', 'Tech', 'Camping']) await p.locator(`.modal [data-action=ecat] >> text="${c}"`).tap(); await p.locator('.modal .actions .primary').tap(); assert.equal(await row(p, 'Jeans').count(), 0); assert.match(await p.textContent('.toast'), /left this trip/);
+      await tab(p, 'master'); await p.locator('.mrow:has-text("Jeans")').first().tap(); assert.equal(await p.inputValue('#ename'), 'Jeans');
+    }],
+    ['the page stays still behind a pop-up', async () => {
+      await open({ width: 402, height: 874 }, 'light', { hasTouch: true, isMobile: true }); await p.evaluate(() => window.scrollTo(0, 200)); const cdp = await p.context().newCDPSession(p), y = () => p.evaluate(() => scrollY);
+      const swipe = async (x, from, to) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] }); for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from + (to - from) * i / 10 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(150); };
+      await swipe(200, 700, 500); await p.waitForTimeout(600); const at = await y(); assert(at > 300, 'the page itself scrolls'); await p.evaluate(() => onClick.newtrip()); assert.equal(await y(), at); await p.waitForTimeout(250);
+      for (let i = 0; i < 4; i++) await swipe(200, 750, 350); await swipe(200, 60, 400); await swipe(200, 300, 20); assert.equal(await y(), at);
+      await p.evaluate(() => { closeModal(); onClick.check(); }); await swipe(200, 750, 350); assert(await p.evaluate(() => document.querySelector('.modal').scrollTop) > 100, 'the pop-up itself scrolls'); assert.equal(await y(), at); await p.evaluate(() => closeModal()); await swipe(200, 500, 600); assert(await y() < at);
+      // above a phone's keyboard
+      await p.evaluate(() => { onClick.additem(); Object.defineProperty(window, 'visualViewport', { value: { height: 500, offsetTop: 0, scale: 1 } }); newCatInput().focus(); fitModal(); }); const box = s => p.locator(s).boundingBox(), acts = await box('.modal .actions'), typed = await box('.modal [name=newcat]');
+      assert(acts.y + acts.height <= 501, 'buttons are above the keyboard'); assert(typed.y > 0 && typed.y + typed.height <= acts.y, 'so is the box being typed in');
+    }],
+    ['items fade out when they leave, and quick ticks all count', async () => {
+      await open({ width: 402, height: 874 }, 'light', { reducedMotion: 'no-preference' }); await row(p, 'Jeans').locator('.tick.packed').click(); assert.match(await row(p, 'Jeans').getAttribute('class'), /justpacked/); await row(p, 'Jeans').locator('.tick.packed').click();
+      await tab(p, 'left'); const n = await p.locator('.row').count(), h = (await row(p, 'Jeans').boundingBox()).height; await row(p, 'Jeans').locator('.tick.packed').click(); assert.equal(await p.evaluate(() => st(S.items.find(i => i.name === 'Jeans').id).packed), true);
+      assert.equal(await row(p, 'Jeans').count(), 1); await p.waitForTimeout(310); await p.evaluate(() => setTick(S.items.find(i => i.name === 'Jumper').id, 'packed')); await p.waitForTimeout(250); const mid = await row(p, 'Jumper').boundingBox(); assert(mid.height > 0 && mid.height < h, 'part way'); await p.waitForTimeout(300); assert.equal(await p.locator('.row').count(), n - 2);
+      await tab(p, 'trip'); await p.evaluate(() => document.querySelector('.group:nth-child(3)').scrollIntoView()); await p.evaluate(() => window.scrollBy(0, 150)); const next = await p.locator('.group').nth(3).getAttribute('data-g'); await p.locator('.group').nth(2).locator('.catoff').click(); await p.waitForTimeout(600); const top = (await p.locator(`.group[data-g=${next}]`).boundingBox()).y; assert(top > -5 && top < 874, `the next category is in view, at ${top}`);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);

@@ -5,7 +5,7 @@
   :root{font-size:16px;--row-h:40px;--tick:32px}
 
   /* ---------- frame ---------- */
-  .main{padding:calc(10px + env(safe-area-inset-top)) max(var(--gutter),env(safe-area-inset-right)) calc(74px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
+  .main{padding:calc(10px + var(--top)) max(var(--gutter),env(safe-area-inset-right)) calc(74px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
   .tabbar{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
   .tabbar button{padding:6px 0 5px;gap:1px;font-size:12px}
   .toast{bottom:calc(62px + env(safe-area-inset-bottom))}
@@ -58,6 +58,11 @@
   .btn.qreset{min-height:28px;margin-left:-6px;font-size:13px}
   .quickadd{margin-top:14px}
   .quickadd-note{font-size:13px}
+  .gtop .catoff{width:42px;margin:0}
+  .rowedit{width:34px;height:36px}
+  .iname{padding-right:38px}
+  .tripsearch{margin-bottom:10px}
+  .tripsearch .input{min-height:40px;padding-block:6px}
   .nnsec{margin-top:14px}
   .nnrow{padding-block:2px}
 
@@ -66,8 +71,6 @@
   .tplline .btn{min-height:32px;font-size:13px;position:relative}
   .tplline .btn::after{content:"";position:absolute;inset:-6px 0}
   .only{font-size:12px}
-  button.nm{position:relative}
-  button.nm::after{content:"";position:absolute;inset:-6px 0}
 
   /* ---------- check pop-up, left to pack ---------- */
   .checkbtn{min-height:40px;padding:5px 12px}

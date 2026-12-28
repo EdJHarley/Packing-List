@@ -34,7 +34,7 @@ const masterBody = () => ui.mtab === 'bulk' ? bulkView() : masterList(); // bulk
 /* The items that match the search and filter, plus the one with the id in `keep` */
 function masterItems(keep) {
   const q = ui.search.trim().toLowerCase(), f = ui.mfilter;
-  return S.items.filter(it => it.id === keep || (!q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q))
+  return S.items.filter(it => it.id === keep || matches(it, q)
     && (!f || (f === '_ess' ? it.essential : f === '_none' ? !itemCats(it).length : it.cats.includes(f)))).sort(byName);
 }
 
@@ -72,6 +72,7 @@ function editModal() {
   const e = ui.edit;
   return `<form data-form="item" autocomplete="off">
     <h2>${e.id ? 'Edit item' : e.from ? 'Move to master list' : 'Add item'}</h2>
+    ${e.onTrip ? '<p class="lead">This changes your master list, so it counts for every trip. To change how many you take on this trip only, use − and + in the list.</p>' : ''}
     <div class="field"><label for="ename">Name</label><input class="input" id="ename" name="name" value="${esc(e.name)}" required></div>
     <div class="field"><label for="enote">Note</label><input class="input" id="enote" name="note" value="${esc(e.note)}" placeholder="Optional, e.g. check expiry date"></div>
     <button type="button" class="switch" data-action="eess" aria-pressed="${e.essential}"><span class="knob"></span><span>Essential<small>On every trip, whatever categories you pick</small></span></button>
@@ -122,6 +123,7 @@ Object.assign(onClick, {
   mfold(t) { const g = t.dataset.g; mfold[g] = !mfold[g]; write(MFOLD_KEY, mfold); document.getElementById('mlist').innerHTML = masterBody(); app.querySelector(`.mhead[data-g="${g}"]`).focus({ preventScroll: true }); },
   additem() { ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: ui.mfilter === '_ess', cats: ui.mfilter && !ui.mfilter.startsWith('_') ? [ui.mfilter] : [] }; openModal(editModal()); },
   edititem(t, id) { const it = S.items.find(i => i.id === id); ui.edit = { ...it, cats: [...it.cats] }; openModal(editModal()); },
+  tripitem(t, id) { ui.focusId = null; onClick.edititem(t, id); ui.edit.onTrip = true; setModal(editModal()); }, // the pencil on the Trip and Left to pack pages
   ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },
   eess() { ui.edit.essential = !ui.edit.essential; rerenderEdit(); },
   erule(t) { if (ruleOf(ui.edit).id !== t.dataset.rule) setAmount(ui.edit); ui.edit.rule = t.dataset.rule; rerenderEdit(); },
@@ -151,7 +153,8 @@ Object.assign(onSubmit, {
     const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
     if (existing) setAmount(Object.assign(existing, data), ownAmount(e2));
     else S.items.push(setAmount({ id: uid(), ...data }, ownAmount(e2)));
-    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added${e2.cats.length || e2.essential ? '' : ' under Uncategorised'}`);
+    if (e2.onTrip) ui.focusId = e2.id;
+    save(); closeModal(); render(); toast(e2.onTrip && existing && !inTrip(existing) ? `Saved. ${name} isn't in this trip's categories, so it has left this trip.` : e2.id ? 'Changes saved' : `${name} added${e2.cats.length || e2.essential ? '' : ' under Uncategorised'}`);
   },
 });
 

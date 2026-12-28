@@ -6,6 +6,7 @@
   --green:#5E7F5A; --green-ink:#46643F; --green-tint:#E3ECDF; --blue:#4D6E8E; --blue-tint:#DCE6EF; --red:#A5523F; --red-tint:#F4E3DE; --on-color:#FFFFFF;
   --c0:#6F8F63; --c1:#5B7C9C; --c2:#A85D4E; --c3:#4E8A84; --c4:#A8873F; --c5:#7E6A8F; --c6:#8C6F5A; --c7:#64798C;
   --row-h:56px; --tick:44px; --radius:10px; --sheet:14px; --gutter:16px;
+  --top:env(safe-area-inset-top); /* where the page starts, see .topband in layout.css */
   font-family:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size:17px; color:var(--ink); background:var(--bg); -webkit-text-size-adjust:100%;
 }

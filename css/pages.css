@@ -19,6 +19,14 @@
 .trip-name:hover{border-bottom-color:var(--line)}
 .trip-name:focus{border-bottom-color:var(--blue);outline:none}
 .trip-name::placeholder{color:var(--flint);opacity:1}
+.tripsearch{position:relative;margin-bottom:16px}
+.tripsearch .input{padding-right:46px;-webkit-appearance:none;appearance:none}
+.tripsearch .input::-webkit-search-cancel-button{display:none}
+.tripsearch .iconbtn{position:absolute;right:1px;top:0;height:100%}
+.tripsearch .input:placeholder-shown + .iconbtn{display:none}
+/* While searching, what was found moves up to just below the search box */
+.searching :is(.quickadd,.quickadd-note){display:none}
+@media (max-width:1099px){.searching .setup{display:none}}
 .setup{display:grid;gap:18px;margin-bottom:22px}
 .nights{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .nights .label{font-size:17px}
@@ -47,10 +55,11 @@
   .cats-pick .chips{display:flex;margin:0}
 }
 @media (min-width:1100px){
-  .trip{display:grid;grid-template-columns:minmax(0,1fr) 270px;column-gap:44px;grid-template-rows:auto 1fr}
+  .trip{display:grid;grid-template-columns:minmax(0,1fr) 270px;column-gap:44px;grid-template-rows:auto auto 1fr}
   .trip-head{grid-area:1/1/2/2;margin-bottom:16px}
-  .setup{grid-area:1/2/3/3;align-self:start;position:sticky;top:32px;gap:30px;max-height:calc(100vh - 64px);overflow:auto;padding:2px}
-  .trip-list{grid-area:2/1/3/2;min-width:0}
+  .tripsearch{grid-area:2/1/3/2}
+  .setup{grid-area:1/2/4/3;align-self:start;position:sticky;top:32px;gap:30px;max-height:calc(100vh - 64px);overflow:auto;padding:2px}
+  .trip-list{grid-area:3/1/4/2;min-width:0}
   .setup .chips{flex-direction:column;align-items:stretch;gap:3px}
   .setup .chip{min-height:36px}
   .setup .chip .n{margin-left:auto}
@@ -58,7 +67,12 @@
 .group + .group{margin-top:14px}
 .ghead,.row{display:grid;grid-template-columns:minmax(0,1fr) 52px 52px 44px;align-items:center;padding-right:4px}
 @media (min-width:900px){.ghead,.row{grid-template-columns:minmax(0,1fr) 52px 52px 48px}}
-.ghead{width:100%;border:0;text-align:left;padding-left:var(--gutter);position:sticky;top:env(safe-area-inset-top);background:var(--surface);z-index:2;min-height:52px}
+.ghead{width:100%;border:0;text-align:left;padding-left:var(--gutter);position:sticky;top:var(--top);background:var(--surface);z-index:2;min-height:52px}
+/* A trip's category heading: the fold button, and one to take the category off the trip, above the items' own remove buttons */
+.gtop{position:sticky;top:var(--top);z-index:2;background:var(--surface)}
+.gtop .ghead{position:static}
+.gtop .catoff{position:absolute;right:4px;top:0;bottom:0;height:auto;margin:0}
+@media (min-width:900px){.gtop .catoff{right:10px}}
 .ghead .gt{display:flex;align-items:center;gap:9px;min-width:0}
 .ghead .gt svg{width:16px;height:16px;color:var(--flint);transition:transform .15s;flex:none;transform:rotate(90deg)}
 .ghead[aria-expanded="false"] .gt svg{transform:none}
@@ -73,7 +87,20 @@ button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--cont
 .row{min-height:var(--row-h);padding-block:5px;padding-left:var(--gutter);position:relative;background:var(--surface);touch-action:pan-y;transition:transform .15s ease,background .15s}
 @media (hover:hover){.row:hover{background:color-mix(in srgb,var(--sunk) 55%,var(--surface))}}
 .row:focus{outline:none;background:var(--blue-tint)}
-.iname{min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px;padding-right:8px}
+.iname{min-width:0;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px;padding-right:44px;position:relative}
+/* The only part of an item that opens its pop-up, so a tap on the name does nothing by accident */
+.rowedit{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:40px;border:0;background:none;color:var(--flint);border-radius:var(--radius);display:grid;place-items:center;padding:0}
+.rowedit svg{width:17px;height:17px}
+@media (hover:hover){.rowedit:hover{color:var(--blue);background:var(--blue-tint)}}
+/* Moving: see leave() in core.js for items leaving the list */
+.leaving{overflow:hidden;pointer-events:none}
+.row.leaving{min-height:0}
+.row.justpacked{animation:packedrow .7s ease}
+.row.justpacked .nm{animation:packedname .45s ease}
+.row.justpacked .tick.packed svg{animation:packedtick .3s ease}
+@keyframes packedrow{0%,30%{background:var(--green-tint)}}
+@keyframes packedname{from{color:var(--ink);text-decoration-color:transparent}}
+@keyframes packedtick{from{opacity:0;transform:scale(.3)}}
 .iname .nm{transition:color .15s}
 .note{font-size:14px;color:var(--muted);flex-basis:100%}
 .row.is-packed .nm{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,var(--ink) 50%,transparent)}
@@ -110,6 +137,8 @@ button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--cont
 .kbd-hint span{white-space:nowrap}
 @media (min-width:900px) and (hover:hover){.kbd-hint{display:flex}.row{scroll-margin-top:52px}}
 kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-radius:5px;padding:1px 6px;margin-right:2px;background:var(--surface)}
+
+.nnrow .tags{line-height:1.35}
 
 /* ---------- check pop-up, left to pack ---------- */
 .checkbtn{display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--blue)}
@@ -246,7 +275,7 @@ table.preview th{font-weight:550;padding-top:14px}
 .bulk th.bsel{display:block;padding:4px 8px}
 .bulk td{padding:0}
 .brow{display:grid;grid-template-columns:44px minmax(0,1fr) auto 42px;grid-template-areas:"s n n m" ". c c c" ". q e e";gap:4px 4px;align-items:center;padding:12px 8px;border-top:1px solid var(--line)}
-.bgroup{display:block;position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--surface);border-top:1px solid var(--line)}
+.bgroup{display:block;position:sticky;top:var(--top);z-index:2;background:var(--surface);border-top:1px solid var(--line)}
 .bgroup td{display:block}
 .bgroup div{display:flex;align-items:center;gap:9px;padding:2px 8px}
 .bgroup h3{margin:0;font-size:19px;line-height:1.2;font-weight:600;min-width:0;overflow-wrap:anywhere}
@@ -318,11 +347,10 @@ body:has(.bbox) .toast{bottom:calc(200px + env(safe-area-inset-bottom))}
 /* ---------- trip templates, trip-only items ---------- */
 .tplline{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin-top:-10px;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
 .tplline .btn{min-height:36px;padding:4px 6px;margin-left:-6px}
-.tplline span + .btn{margin-left:0}
+.tplline :is(span,.btn) + .btn{margin-left:0}
+.tplline .btn.go{color:var(--blue);margin-left:-6px}
 .tplupdate{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:18px;border-radius:var(--radius);background:var(--sunk);overflow-wrap:anywhere}
 .tplupdate .btn{flex:none}
 .tplsum{margin:10px 0 0}
 .tplrow{flex-wrap:nowrap;padding-left:var(--gutter)}
-button.nm{border:0;background:none;padding:4px 0;margin:-4px 0;text-align:left;overflow-wrap:anywhere;min-width:0}
-@media (hover:hover){button.nm:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
 .only{font-size:13px;color:var(--blue);white-space:nowrap}
