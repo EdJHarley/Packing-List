@@ -12,6 +12,7 @@ function generalView() {
   const sync = { synced: 'Everything is synced.', saving: 'Saving your latest changes…', offline: "Offline. Changes are kept on this device and sync when you reconnect." };
   return `<section class="sect side"><h2>Your master list</h2><p>${S.items.length ? `${plural(S.items.length, 'item')} in your list.` : 'Your list is empty.'} Download a copy now and then, because it's your only backup.</p>
     <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="export" ${S.items.length ? '' : 'disabled'}>Download as Excel</button><button class="btn danger" data-action="reset">Reset</button></div></section>
+  ${templatesSection()}
   <section class="sect side"><h2>Your account</h2><p>${PREVIEW ? 'Your Google account shows here on the real site.' : `Signed in with Google as <b>${esc(account.user.email)}</b>. Your lists are private to your account.`}</p>
     <div class="toolbar"><button class="btn" data-action="signout">Sign out of this device</button><button class="btn danger" data-action="deleteaccount">Delete my account</button></div></section>
   ${isIPhone && !isApp ? `<section class="sect side"><h2>Add to your Home Screen</h2><p>In Safari, tap the Share button, then Add to Home Screen. If you see Open as Web App, leave it on. Then open Packing from your Home Screen and sign in once more, because the app doesn't share Safari's sign-in.</p></section>` : ''}

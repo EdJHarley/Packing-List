@@ -8,7 +8,7 @@ let lastFocus = null;
 /* Tapping outside a pop-up, or Escape, closes it, unless something was typed or chosen there that isn't saved yet.
    Check and "Items in" save as they go, so they always close. */
 let changed = false;
-const CHOICES = ['ecat', 'eess', 'erule', 'eamount', 'itemcat', 'ntnights', 'ntcat', 'rulekind', 'bflip', 'bsetrule', 'resetall'];
+const CHOICES = ['ecat', 'eess', 'erule', 'eamount', 'itemcat', 'ntnights', 'ntcat', 'nttpl', 'rulekind', 'bflip', 'bsetrule', 'resetall'];
 modalRoot.addEventListener('input', () => { changed = true; });
 modalRoot.addEventListener('click', e => { if (CHOICES.includes(e.target.closest('[data-action]')?.dataset.action)) changed = true; });
 function leaveModal() {

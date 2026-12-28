@@ -25,7 +25,9 @@ function leftTapOk() { const now = Date.now(), ok = now - lastLeft > 300; if (ok
 
 /* ---------- the Check pop-up ---------- */
 const MARKS = { nn: { nn: true, bed: false, packed: false }, packed: { nn: false, bed: true, packed: true } };
-const markOf = id => st(id).nn ? 'nn' : st(id).packed ? 'packed' : '';
+/* What a trip template left out is still asked about, so it can't hide something this trip needs */
+const leftOut = id => !!(st(id).nn && st(id).out);
+const markOf = id => leftOut(id) ? '' : st(id).nn ? 'nn' : st(id).packed ? 'packed' : '';
 
 /* Everything that was unmarked when the pop-up opened, so a marked item stays in view and can be changed back */
 const unmarked = () => allTripItems().filter(it => !markOf(it.id));
@@ -37,10 +39,10 @@ function checkGroups() {
 const picksGroup = k => k.startsWith('_') || S.trip.cats.includes(k);
 
 function checkModal() {
-  const groups = checkGroups(), todo = unmarked(), n = todo.length, off = todo.filter(it => !inTrip(it)).length;
+  const groups = checkGroups(), todo = unmarked(), n = todo.length, off = todo.filter(it => !inTrip(it) || leftOut(it.id)).length;
   const set = (action, as, label, pressed, data, off) => `<button class="cset ${as === 'nn' ? 'nnset' : 'packset'}" data-action="${action}" data-as="${as}" ${data} aria-pressed="${pressed}" ${off ? 'disabled' : ''}>${label}</button>`;
   const row = it => {
-    const m = markOf(it.id), q = qtyOf(it), about = [q > 1 ? `Quantity ${q}` : '', !m && st(it.id).bed ? q > 1 ? 'on the bed' : 'On the bed' : ''].filter(Boolean).join(', ');
+    const m = markOf(it.id), q = qtyOf(it), about = [leftOut(it.id) ? 'Left out by the trip template' : '', q > 1 ? `Quantity ${q}` : '', !m && st(it.id).bed ? q > 1 ? 'on the bed' : 'On the bed' : ''].filter(Boolean).join(', ');
     const b = (as, label) => set('checkset', as, label, m === as, `data-id="${it.id}" aria-label="${label}: ${esc(it.name)}"`);
     return `<div class="crow${m ? ' done' : ''}"><span><span class="nm">${esc(it.name)}</span>${about ? `<small>${about}</small>` : ''}</span>${b('nn', 'Not needed')}${b('packed', 'Packed')}</div>`;
   };
@@ -58,7 +60,7 @@ function checkModal() {
 function markChecked(t, ids, as) {
   const items = allTripItems();
   ids.forEach(id => {
-    const { bed, packed, nn, add } = ui.check.was[id], s = Object.assign(st(id), as ? MARKS[as] : { bed, packed, nn }, { add: !!add });
+    const { bed, packed, nn, add, out } = ui.check.was[id], s = Object.assign(st(id), as ? MARKS[as] : { bed, packed, nn }, { add: !!add, out: !as && !!out });
     if (as === 'packed' && !inTrip(items.find(it => it.id === id))) s.add = true;
   });
   save(); render(); redrawCheck(t.dataset);

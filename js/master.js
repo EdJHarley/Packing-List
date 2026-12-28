@@ -71,7 +71,7 @@ function masterRow(it, k) {
 function editModal() {
   const e = ui.edit;
   return `<form data-form="item" autocomplete="off">
-    <h2>${e.id ? 'Edit item' : 'Add item'}</h2>
+    <h2>${e.id ? 'Edit item' : e.from ? 'Move to master list' : 'Add item'}</h2>
     <div class="field"><label for="ename">Name</label><input class="input" id="ename" name="name" value="${esc(e.name)}" required></div>
     <div class="field"><label for="enote">Note</label><input class="input" id="enote" name="note" value="${esc(e.note)}" placeholder="Optional, e.g. check expiry date"></div>
     <button type="button" class="switch" data-action="eess" aria-pressed="${e.essential}"><span class="knob"></span><span>Essential<small>On every trip, whatever categories you pick</small></span></button>
@@ -84,7 +84,7 @@ function editModal() {
     <div class="actions">
       ${e.id ? `<button type="button" class="btn danger left${ui.confirmDelete ? ' solid' : ''}" data-action="delitem">${ui.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>` : ''}
       <button type="button" class="btn quiet" data-action="closemodal">Cancel</button>
-      <button class="btn primary">${e.id ? 'Save changes' : 'Add item'}</button>
+      <button class="btn primary">${e.id ? 'Save changes' : e.from ? 'Move item' : 'Add item'}</button>
     </div></form><form id="newcat" data-form="itemcat" autocomplete="off"></form>`; // its own form, so Enter adds the category and doesn't save the item
 }
 
@@ -144,6 +144,10 @@ Object.assign(onSubmit, {
     if (!e2.id && e2.sure !== name) { keepEdit(); if (askDuplicate(name)) return; }
     if (!addItemCat()) return; // a category typed but not yet added counts too
     const data = { name, note: v('note').trim(), rule: e2.rule, essential: e2.essential, cats: e2.cats };
+    if (e2.from) { // was only on one trip, see extras.js
+      const it = setAmount({ id: uid(), ...data }, ownAmount(e2)); S.items.push(it); const undo = replaceExtra(e2.from, it);
+      ui.focusId = it.id; save(); closeModal(); render(); toast(`${name} is now on your master list`, undo); return;
+    }
     const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
     if (existing) setAmount(Object.assign(existing, data), ownAmount(e2));
     else S.items.push(setAmount({ id: uid(), ...data }, ownAmount(e2)));

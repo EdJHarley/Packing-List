@@ -31,6 +31,7 @@ function tripView() {
     <div class="legend"><span><i class="p"></i>${packed} packed</span><span><i class="b"></i>${bedOnly} on the bed</span></div>
   </div>
     <div class="cats-pick"><span class="label">Categories for this trip</span>${catsLine()}${catChips(S.trip.cats, 'tripcat')}</div>
+    ${templateLine()}
   </section>
   <div class="trip-list">
   <div class="list" id="triplist">
@@ -75,7 +76,7 @@ function rowHtml(it) {
       <button data-action="qty" data-d="1" data-id="${it.id}" aria-label="More ${esc(it.name)}">+</button></span>
       ${s.qty != null && !it.extra && s.qty !== defaultQty(it) ? `<button class="btn quiet small qreset" data-action="qtyreset" data-id="${it.id}">Reset to ${defaultQty(it)}</button>` : ''}`;
   return `<div class="row${s.packed ? ' is-packed' : ''}" tabindex="0" data-id="${it.id}">
-    <div class="iname"><span class="nm">${esc(it.name)}</span>${stepper}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>
+    <div class="iname">${it.extra ? `<button class="nm" data-action="extra" data-id="${it.id}" aria-haspopup="dialog">${esc(it.name)}</button><span class="only">Trip only</span>` : `<span class="nm">${esc(it.name)}</span>`}${stepper}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>
     <button class="tick bed" data-action="bed" data-id="${it.id}" aria-pressed="${s.bed}" aria-label="On bed: ${esc(it.name)}">${I.check}</button>
     <button class="tick packed" data-action="packed" data-id="${it.id}" aria-pressed="${s.packed}" aria-label="Packed: ${esc(it.name)}">${I.check}</button>
     <button class="nn" data-action="nn" data-id="${it.id}" title="${it.extra ? 'Remove from this trip' : 'Not needed for this trip'}" aria-label="${it.extra ? 'Remove' : 'Not needed for this trip'}: ${esc(it.name)}">${I.remove}</button>
@@ -142,7 +143,7 @@ function markNN(id) {
 
 /* ---------- several trips ---------- */
 const tripName = t => t.name.trim() || 'Unnamed trip';
-const isUnused = t => !t.name.trim() && !t.cats.length && !t.extras.length && !Object.values(t.states).some(s => s.bed || s.packed || s.nn || s.qty != null);
+const isUnused = t => !t.name.trim() && !t.cats.length && !t.extras.length && !Object.values(t.states).some(s => s.bed || s.packed || s.nn || s.add || s.qty != null);
 
 function tripProgress(t) {
   const items = allTripItems(t).filter(it => inTrip(it, t) && !t.states[it.id]?.nn);
@@ -177,10 +178,14 @@ function deleteTrip(id) {
 
 const newTrip = ({ name, nights, cats }) => ({ id: uid(), at: Math.max(Date.now(), ...trips().map(t => (t.at || 0) + 1)), name, nights, cats, states: {}, extras: [] });
 
+/* Keeps the name typed in the New trip pop-up while it is redrawn */
+function keepNewTrip() { const n = document.getElementById('tname'); if (n) ui.nt.name = n.value; }
+
 function newTripModal() {
   const n = ui.nt;
   return `<h2>New trip</h2><p class="lead">${isUnused(S.trip) && !S.others.length ? 'Everything starts unticked.' : 'Everything starts unticked. Your other trips stay as they are.'}</p>
-    <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="e.g. Peak District, May"></div>
+    ${templatePicker()}
+    <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="${esc(templateById(n.tpl)?.name || 'e.g. Peak District, May')}"></div>
     <div class="field"><span class="label">Nights</span><span class="stepper big">
       <button type="button" data-action="ntnights" data-d="-1" ${n.nights <= 0 ? 'disabled' : ''} aria-label="One fewer night">−</button><span class="val num">${n.nights}</span><button type="button" data-action="ntnights" data-d="1" aria-label="One more night">+</button></span></div>
     <div class="field"><span class="label">Categories for this trip</span>${catChips(n.cats, 'ntcat')}</div>
@@ -197,7 +202,7 @@ Object.assign(onClick, {
   qty(t, id) { changeQty(id, Number(t.dataset.d)); },
   qtyreset(t, id) { delete st(id).qty; save(); render(); },
   nn(t, id) { markNN(id); },
-  restore(t, id) { st(id).nn = false; ui.nnOpen = true; save(); render(); toast('Back on the list'); },
+  restore(t, id) { st(id).nn = false; delete st(id).out; ui.nnOpen = true; save(); render(); toast('Back on the list'); },
   opentrip(t, id) {
     const next = S.others.find(x => x.id === id); if (!next) return;
     showTrip(next, true); save(); render(); app.querySelector('.tripbtn[aria-current]').focus({ preventScroll: true });
@@ -212,11 +217,11 @@ Object.assign(onClick, {
     if (trips().length >= MAX_TRIPS) { toast(`You can have ${MAX_TRIPS} trips at once. Delete one first.`); return; }
     ui.nt = { name: '', nights: 3, cats: [] }; openModal(newTripModal());
   },
-  ntnights(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
-  ntcat(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.cats = toggleCatList(ui.nt.cats, t.dataset.cat); setModal(newTripModal()); },
+  ntnights(t) { keepNewTrip(); ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
+  ntcat(t) { keepNewTrip(); ui.nt.cats = toggleCatList(ui.nt.cats, t.dataset.cat); setModal(newTripModal()); },
   confirmnewtrip() {
-    const name = (document.getElementById('tname') || {}).value || '';
-    showTrip(newTrip({ name: name.trim(), nights: ui.nt.nights, cats: ui.nt.cats }), !isUnused(S.trip)); folded = {}; write(LOOK_KEY, folded);
+    keepNewTrip(); const { nights, cats } = ui.nt, name = ui.nt.name.trim(), tpl = templateById(ui.nt.tpl);
+    showTrip(tpl ? tripFromTemplate(tpl, { name: name || tpl.name, nights, cats }) : newTrip({ name, nights, cats }), !isUnused(S.trip)); folded = {}; write(LOOK_KEY, folded);
     save(); closeModal(); render(); window.scrollTo(0, 0); toast('New trip added');
   },
 });
@@ -269,7 +274,7 @@ function jumpCategory(d) {
 /* swipe left on a row (touch screens) to mark it not needed */
 let sw = null;
 
-app.addEventListener('touchstart', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('button')) return; sw = { r, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 }; }, { passive: true });
+app.addEventListener('touchstart', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('button:not(.nm)')) return; sw = { r, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 }; }, { passive: true });
 
 app.addEventListener('touchmove', e => {
   if (!sw) return; const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;

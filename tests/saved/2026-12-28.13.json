@@ -1,0 +1,183 @@
+{
+  "items": {
+    "i1": {
+      "name": "Socks",
+      "note": "",
+      "rule": "nights1",
+      "essential": true,
+      "cats": [
+        "c1"
+      ],
+      "at": 1766900000001
+    },
+    "i2": {
+      "name": "Passport",
+      "note": "Check expiry date",
+      "rule": "one",
+      "essential": false,
+      "cats": [
+        "c2",
+        "c1"
+      ],
+      "at": 1766900000002
+    },
+    "i3": {
+      "name": "Books",
+      "note": "",
+      "rule": "r9",
+      "essential": false,
+      "cats": [],
+      "at": 1766900000003
+    },
+    "i4": {
+      "name": "Batteries",
+      "note": "",
+      "rule": "pick",
+      "essential": false,
+      "cats": [
+        "c2"
+      ],
+      "at": 1766900000005,
+      "amount": 4
+    }
+  },
+  "categories": {
+    "c1": {
+      "name": "Clothes",
+      "color": 0,
+      "pos": 1
+    },
+    "c2": {
+      "name": "Documents",
+      "color": 4,
+      "pos": 0
+    }
+  },
+  "rules": {
+    "one": {
+      "name": "Just one",
+      "kind": "none",
+      "amount": 1,
+      "every": 1,
+      "extra": 0,
+      "max": 0,
+      "pos": 0
+    },
+    "nights1": {
+      "name": "Nights + 1",
+      "kind": "nights",
+      "amount": 1,
+      "every": 1,
+      "extra": 1,
+      "max": 0,
+      "pos": 1
+    },
+    "r9": {
+      "name": "Weekly",
+      "kind": "nights",
+      "amount": 2,
+      "every": 7,
+      "extra": 0,
+      "max": 6,
+      "pos": 2
+    },
+    "pick": {
+      "name": "Choose each trip",
+      "kind": "fixed",
+      "amount": 1,
+      "every": 1,
+      "extra": 0,
+      "max": 0,
+      "pos": 3
+    }
+  },
+  "trip": {
+    "id": "t1",
+    "name": "Rome",
+    "nights": 5,
+    "cats": [
+      "c1",
+      "_none"
+    ]
+  },
+  "packing": {
+    "t0": {
+      "name": "Leeds",
+      "nights": 2,
+      "cats": [
+        "c2"
+      ],
+      "at": 1766900000000,
+      "states": {
+        "i3": {
+          "bed": true
+        }
+      },
+      "extras": {}
+    },
+    "t1": {
+      "name": "Rome",
+      "nights": 5,
+      "cats": [
+        "c1",
+        "_none"
+      ],
+      "at": 1766900000005,
+      "states": {
+        "i1": {
+          "bed": true,
+          "packed": true,
+          "qty": 4
+        },
+        "i2": {
+          "nn": true
+        },
+        "i4": {
+          "bed": true,
+          "packed": true,
+          "add": true
+        },
+        "i3": {
+          "nn": true,
+          "out": true
+        }
+      },
+      "extras": {
+        "x1": {
+          "name": "Guidebook",
+          "at": 1766900000004
+        }
+      },
+      "from": "tpl1"
+    },
+    "tpl1": {
+      "template": true,
+      "name": "City break",
+      "nights": 3,
+      "cats": [
+        "c1"
+      ],
+      "items": {
+        "i2": {
+          "add": true
+        },
+        "i3": {
+          "nn": true
+        },
+        "i1": {
+          "qty": 2
+        }
+      },
+      "extras": [
+        {
+          "name": "Guidebook"
+        },
+        {
+          "name": "Kite",
+          "qty": 2
+        }
+      ]
+    }
+  },
+  "templateAt": 1766950000000
+}
