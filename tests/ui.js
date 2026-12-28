@@ -50,6 +50,16 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.fill('.catrow:last-of-type .input', 'Angling'); await p.keyboard.press('Tab'); await p.click('[aria-label="Choose items in Essentials"]'); await p.click('.pick:has-text("Rod")'); await p.click('.modal .primary');
       assert.equal((await items()).find(i => i.name === 'Rod').essential, true); await p.evaluate(() => render()); await p.click('[aria-label="Delete Angling"]'); await p.click('[data-action=confirmcatdel]'); assert.deepEqual((await items()).find(i => i.name === 'Rod').cats, []);
     }],
+    ['trips: add, switch, delete, undo', async () => {
+      await open({ width: 390, height: 844 }); const bar = () => p.locator('.tripbtn:not(.new)').allInnerTexts(), before = await bar(); assert.equal(before.length, 2);
+      await p.click('[data-action=newtrip]'); await shot('phone-newtrip'); await p.fill('#tname', 'Peak <b>'); await p.click('.modal [data-cat=clothes]'); await p.click('[data-action=confirmnewtrip]');
+      assert.equal(await p.locator('.tripbtn[aria-current] b').textContent(), 'Peak <b>'); assert.equal(await p.locator('.is-packed').count(), 0); await shot('phone-trips'); await fits('three trips');
+      await p.locator('.row .nn').first().click(); await p.click('.tripbtn:has-text("Lisbon")'); await p.click('[data-action=undo]'); assert.equal(await p.evaluate(() => Object.values(S.others.find(t => t.name.startsWith('Peak')).states).some(s => s.nn)), false);
+      assert.deepEqual((await bar()).slice(0, 2), before); await p.click('.tripbtn:has-text("Peak")'); await p.click('[data-action=deltrip]'); await shot('phone-deltrip'); await p.click('[data-action=confirmdeltrip]');
+      assert.deepEqual(await bar(), before); await p.click('[data-action=undo]'); assert.equal((await bar()).length, 3); await p.reload(); await p.waitForSelector('.row'); assert.equal((await bar()).length, 3);
+      for (let i = 0; i < 3; i++) { await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); }
+      assert.match((await bar()).join(), /^Unnamed trip/); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Rome'); await p.click('[data-action=confirmnewtrip]'); assert.equal((await bar()).length, 1);
+    }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
       assert.equal(await p.locator('table.preview tbody tr').count(), 3); assert.equal(await p.locator('.warn').count(), 0);

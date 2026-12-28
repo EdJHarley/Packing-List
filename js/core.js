@@ -1,5 +1,6 @@
 /* The base every other file builds on: saved data, shared helpers and drawing the page.
-   S         this person's lists: items, categories, rules and trip (see sync.js for how they are stored)
+   S         this person's lists: items, categories, rules and trips (see sync.js for how they are stored).
+             S.trip is the trip that's open; S.others are the rest. trips() gives them all, oldest first.
    ui        what is open or being typed on this screen; never saved
    onClick   what each button does. A button with data-action="x" runs onClick.x(button, its data-id, "x").
    onSubmit  forms with data-form="x"; onInput and onChange: fields with data-input="x"
@@ -13,7 +14,7 @@ const PREVIEW = !firebaseConfig.apiKey || location.protocol === 'file:' || new U
 const KEY = 'packing-preview-v4';
 const LOOK_KEY = 'packing-look'; // which groups are folded, separately on each device
 const COLOURS = 8;
-const MAX_ITEMS = 1500, MAX_CATS = 200; // for imports; firestore.rules has the hard limits, set a little higher
+const MAX_ITEMS = 1500, MAX_CATS = 200, MAX_TRIPS = 20; // for imports; firestore.rules has the hard limits, set a little higher
 
 const onClick = {}, onSubmit = {}, onInput = {}, onChange = {};
 
@@ -28,19 +29,21 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 
 let S = PREVIEW ? read(KEY) || seed() : PackingSync.emptyState();
+S.others ||= []; // previews saved before there could be several trips
 let folded = read(LOOK_KEY) || {};
 const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.sync.push(S); };
 
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
 const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '' };
 
-const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
+const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
 
 /* Everything the master list is made of, for Undo */
-const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip });
+const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip, others: S.others });
 const restore = json => Object.assign(S, JSON.parse(json));
 
 /* ---------- looking things up ---------- */
+const trips = () => [S.trip, ...S.others].sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
 const st = id => (S.trip.states[id] ||= { bed:false, packed:false, nn:false });
 const cat = id => S.categories.find(c => c.id === id);
 const catOrder = id => S.categories.findIndex(c => c.id === id);
@@ -52,15 +55,15 @@ const hasUncat = () => S.items.some(it => !itemCats(it).length && !it.essential)
 const plainRule = () => S.rules.find(r => r.kind === 'none') || S.rules[0];
 const ruleOf = it => S.rules.find(r => r.id === it.rule) || plainRule();
 
-function allTripItems() {
-  return [...S.items, ...S.trip.extras.map(e => ({ ...e, cats: [], essential: false, note: '', extra: true }))];
+function allTripItems(t = S.trip) {
+  return [...S.items, ...t.extras.map(e => ({ ...e, cats: [], essential: false, note: '', extra: true }))];
 }
 
-function inTrip(it) {
+function inTrip(it, t = S.trip) {
   if (it.extra || it.essential) return true;
   const cs = itemCats(it);
-  if (!cs.length) return S.trip.cats.includes('_none');
-  return cs.some(c => S.trip.cats.includes(c));
+  if (!cs.length) return t.cats.includes('_none');
+  return cs.some(c => t.cats.includes(c));
 }
 
 const shownItems = () => allTripItems().filter(it => inTrip(it) && !st(it.id).nn);
@@ -146,6 +149,7 @@ const I = {
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   bin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   chev:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
 };

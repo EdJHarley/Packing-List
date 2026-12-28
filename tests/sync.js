@@ -51,9 +51,31 @@ const assert = require('assert'), { serve, route, launch, run, row, tab, setting
       assert.equal(documents.length, 1); assert.equal(await B.locator('.mrow').count(), 6);
       await F.click('[data-action=signin]'); await F.waitForSelector('text=Your master list is empty');
     }],
-    ['a new trip clears the other device', async () => {
-      await tab(B, 'trip'); await tab(A, 'trip'); await A.click('[data-action=newtrip]'); await A.fill('#tname', 'Leeds'); await A.click('[data-action=confirmnewtrip]');
+    ['a new trip opens on the other device', async () => {
+      await tab(B, 'trip'); await tab(A, 'trip'); await A.waitForFunction(() => trips().length === 1); await A.click('[data-action=newtrip]'); await A.fill('#tname', 'Leeds'); await A.click('[data-action=confirmnewtrip]');
       await B.waitForFunction(() => document.querySelector('.trip-name').value === 'Leeds'); assert.equal(await B.locator('.is-packed').count(), 0);
+    }],
+    ['trips keep their own ticks, and switching follows on the other device', async () => {
+      await row(A, 'Socks').locator('.tick.bed').click(); await A.click('.tripbtn:has-text("Rome!")'); await B.waitForFunction(() => document.querySelector('.trip-name').value === 'Rome!');
+      assert.equal(await B.locator('.is-packed').count(), 3); await B.click('.tripbtn:has-text("Leeds")'); await A.waitForFunction(() => document.querySelector('.trip-name').value === 'Leeds');
+      assert.equal(await A.locator('.tick.bed[aria-pressed=true]').count(), 1); assert.equal(await A.locator('.is-packed').count(), 0);
+    }],
+    ['deleting a trip syncs, and Undo brings it back', async () => {
+      await A.click('[data-action=deltrip]'); await A.click('[data-action=confirmdeltrip]'); await B.waitForFunction(() => trips().length === 1 && S.trip.name === 'Rome!'); assert.equal(await B.locator('.is-packed').count(), 3);
+      await A.click('[data-action=undo]'); await B.waitForFunction(() => trips().length === 2 && S.trip.name === 'Leeds'); assert.equal(await B.locator('.tick.bed[aria-pressed=true]').count(), 1);
+    }],
+    ['a record from before there were several trips opens unchanged, and keeps its trip when another is added', async () => {
+      const url = 'http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents/users', headers = { authorization: 'Bearer owner', 'content-type': 'application/json' };
+      F = await device('old@example.com'); await F.waitForSelector('text=Your master list is empty'); await F.waitForTimeout(800);
+      const enc = v => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: v } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };
+      const { documents } = await (await fetch(url, { headers })).json(), mine = documents.find(d => !Object.keys(d.fields.items.mapValue.fields || {}).length && d.fields.trip.mapValue.fields.id.stringValue === 'first' && d.createTime === documents.map(x => x.createTime).sort().pop());
+      const old = { items: { hat: { name: 'Hat', note: '', rule: 'one', essential: true, cats: [], at: 1 } }, categories: {}, rules: { one: { name: 'Just one', kind: 'none', amount: 1, every: 1, extra: 0, max: 0, pos: 0 } },
+        trip: { id: 'old1', name: 'Oslo', nights: 6, cats: ['_none'] }, packing: { old1: { states: { hat: { bed: true, packed: true } }, extras: { xmap: { name: 'Map', at: 2 } } } } };
+      await fetch('http://127.0.0.1:8080/v1/' + mine.name, { method: 'PATCH', headers, body: JSON.stringify({ fields: enc(old).mapValue.fields }) });
+      await F.waitForFunction(() => document.querySelector('.trip-name')?.value === 'Oslo'); assert.equal(await F.locator('.is-packed').count(), 1); await row(F, 'Map').waitFor();
+      await F.click('[data-action=newtrip]'); await F.fill('#tname', 'Bergen'); await F.click('[data-action=confirmnewtrip]'); await F.waitForTimeout(1500);
+      F2 = await device('old@example.com'); await F2.click('.tripbtn:has-text("Oslo")'); await F2.waitForFunction(() => S.trip.name === 'Oslo' && S.trip.nights === 6 && S.trip.cats[0] === '_none');
+      assert.equal(await F2.locator('.is-packed').count(), 1); await row(F2, 'Map').waitFor(); assert.equal(await F2.locator('.tripbtn:not(.new)').count(), 2);
     }],
     ['sign-out clears the copy on this device', async () => {
       await settings(B, 'general'); await B.waitForSelector('text=Everything is synced.'); await B.click('[data-action=signout]'); await B.waitForSelector('[data-action=signin]');

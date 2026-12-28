@@ -22,7 +22,7 @@ function generalView() {
 }
 
 function resetModal() {
-  return `<h2>Reset your master list?</h2><p class="lead">This deletes all ${plural(S.items.length, 'item')} from your own list, on all your devices. Nobody else's list changes. Your trip name, nights and trip-only items stay.</p>
+  return `<h2>Reset your master list?</h2><p class="lead">This deletes all ${plural(S.items.length, 'item')} from your own list, on all your devices. Nobody else's list changes. Your trips keep their names, nights and trip-only items.</p>
     <button type="button" class="switch" data-action="resetall" aria-pressed="${ui.reset.all}"><span class="knob"></span><span>Also reset categories and quantities<small>Deletes your categories and brings back the standard quantity rules</small></span></button>
     <div class="actions">${S.items.length ? '<button class="btn left" data-action="export">Download a copy first</button>' : ''}<button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmreset">Reset</button></div>`;
 }
@@ -53,8 +53,8 @@ Object.assign(onClick, {
   resetall() { ui.reset.all = !ui.reset.all; setModal(resetModal()); },
   confirmreset() {
     const before = snapshot();
-    S.items.forEach(it => { delete S.trip.states[it.id]; }); S.items = [];
-    if (ui.reset.all) { S.categories = []; S.trip.cats = []; S.rules = PackingSync.defaultRules(); }
+    S.items.forEach(it => { trips().forEach(t => { delete t.states[it.id]; }); }); S.items = [];
+    if (ui.reset.all) { S.categories = []; trips().forEach(t => { t.cats = []; }); S.rules = PackingSync.defaultRules(); }
     ui.preview = null; save(); closeModal(); render();
     toast('Master list reset', () => { restore(before); save(); render(); });
   },
