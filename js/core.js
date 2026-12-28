@@ -174,11 +174,19 @@ function refocus(t) {
   if (same) same.focus({ preventScroll: true });
 }
 
-/* Moves an entry up or down a list, keeping the keyboard on the button that was pressed */
+/* Moves an entry up or down a list, sliding the rows to their new places from wherever they are now, so quick taps
+   run on smoothly. With a mouse or keys, keeps the keyboard on the button that was pressed. */
 function move(list, id, by, action) {
-  const i = list.findIndex(x => x.id === id);
+  const rows = () => [...app.querySelectorAll('[data-row]')], was = new Map(rows().map(r => [r.dataset.row, r.getBoundingClientRect().top]));
+  const i = list.findIndex(x => x.id === id); if (!list[i + by]) return;
   [list[i], list[i + by]] = [list[i + by], list[i]]; save(); render();
-  const b = app.querySelector(`[data-action="${action}"][data-id="${id}"]`); if (b && !b.disabled) b.focus();
+  const b = app.querySelector(`[data-action="${action}"][data-id="${id}"]`); if (b && !b.disabled && !matchMedia('(hover: none)').matches) b.focus({ preventScroll: true });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  rows().map(r => [r, was.get(r.dataset.row) - r.getBoundingClientRect().top]).forEach(([r, from]) => {
+    if (!from) return;
+    const mine = r.dataset.row === id; r.classList.toggle('moving', mine);
+    r.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => r.classList.remove('moving');
+  });
 }
 
 /* ---------- icons ---------- */

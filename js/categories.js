@@ -6,7 +6,7 @@ function catsView() {
   const itemsBtn = (id, name) => `<button class="btn small" data-action="catitems" data-id="${id}" aria-label="Choose items in ${esc(name)}">${plural(count(id), 'item')}</button>`;
   return `<p class="help">Tap the item count to choose what's in a category. Tap a dot to change its colour. The order here is the order on the trip page.</p>
     <div class="sheet"><div class="catrow fixed"><span class="swatch" style="--cc:var(--green)"><span class="dot"></span></span><span class="cname">Essentials<small>On every trip</small></span><span class="cacts">${itemsBtn('_ess', 'Essentials')}</span></div>
-    ${S.categories.map((c, i) => `<div class="catrow">
+    ${S.categories.map((c, i) => `<div class="catrow" data-row="${c.id}">
       <button class="swatch" style="${cc(c.id)}" data-action="catcolor" data-id="${c.id}" aria-label="Change colour of ${esc(c.name)}"><span class="dot"></span></button>
       <input class="input" data-input="catname" data-id="${c.id}" value="${esc(c.name)}" maxlength="60" aria-label="Category name">
       <span class="cacts">${itemsBtn(c.id, c.name)}
