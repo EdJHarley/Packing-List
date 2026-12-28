@@ -9,14 +9,18 @@ const PROBLEMS = {
   'resource-exhausted': "Today's free Firebase allowance is used up. Your changes stay on this device until it resets.",
 };
 
+/* Opened from the Home Screen, without the browser around it */
+const isApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 function gateView() {
   const u = account.user, button = (action, label, cls = 'primary') => `<button class="btn ${cls}" data-action="${action}">${label}</button>`;
   const views = {
     loading: `<p class="lede">Opening…</p>`,
-    signedout: `<p class="lede">Sign in once on this device and it stays signed in.</p>
+    signedout: `<p class="lede">${isApp && isIPhone ? "Sign in once here and this app stays signed in. It doesn't share Safari's sign-in." : 'Sign in once on this device and it stays signed in.'}</p>
       ${button('signin', 'Continue with Google')}
       <div class="err" role="alert">${esc(account.problem)}</div>
-      <p class="preview-hint">${PREVIEW ? 'This is a preview, so the button skips the real Google sign-in and opens a sample list.' : 'Your lists are private to your account. <a href="privacy.html">Privacy</a>'}</p>`,
+      <p class="preview-hint">${PREVIEW ? 'This is a preview, so the button skips the real Google sign-in and opens a sample list.' : 'Your lists are private to your account. <a href="privacy.html">Privacy</a>'}</p>${isApp && isIPhone ? '<p class="preview-hint">If the Google window gets stuck, close it and try again. You can also use the site in Safari.</p>' : ''}`,
     waiting: `<p class="lede">${navigator.onLine ? 'Fetching your lists…' : "You're offline. Connect to the internet once so this device can fetch your lists."}</p>${button('signout', 'Sign out', '')}`,
     blocked: `<p class="lede">Your lists couldn't be opened. Try again in a few minutes. If it keeps happening, tell the person who runs this site.</p>${button('reload', 'Try again')}${button('signout', 'Sign out', '')}`,
     failed: `<p class="lede">${esc(account.problem)}</p>${button('reload', 'Try again')}`,

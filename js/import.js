@@ -23,7 +23,7 @@ function previewView() {
   </div>
   ${known ? '<p class="help">Adding updates the items you already have with anything filled in here.</p>' : ''}
   <div class="sheet"><table class="preview"><thead><tr><th>Item</th><th>Categories</th><th>Quantity</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td><span class="tags">${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</span></td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
+    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td><span class="tags">${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}${r.exists || r.essential || r.cats.length ? '' : '<span class="tag">Uncategorised</span>'}</span></td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 

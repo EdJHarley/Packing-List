@@ -8,6 +8,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Task | File |
 | --- | --- |
 | Trip page: packing, ticks, adding, switching and deleting trips | `js/trip.js` |
+| Left to pack page, and the Check pop-up on the trip page | `js/left.js` |
 | Master list page, item editor | `js/master.js` |
 | Bulk edit table on the Master list page | `js/bulk.js` |
 | Asking before adding an item that looks like one already there | `js/duplicates.js` |
@@ -27,6 +28,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 
 ## Rules
 - Files are plain scripts sharing one global scope, loaded in the order in `index.html`. Not modules, so `index.html` also opens from a folder. A new file needs a `<script>` line before `js/start.js`, nothing else.
+- An item with no category is Uncategorised and on every trip, like an essential, so it can't be missed. Trips have no dates and no finished state: the owner deletes them.
 - Put text into HTML with `esc()`. After changing `S`, call `save()` then `render()`.
 - There can be several trips: `S.trip` is the open one, `S.others` the rest, `trips()` all of them. Deleting an item or category must clear it from all of them.
 - A new field on items, categories, rules or a trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists.

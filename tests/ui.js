@@ -177,6 +177,53 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await here.locator('.bopen').click(); while (await here.locator('.chip[aria-pressed=true]').count()) await here.locator('.chip[aria-pressed=true]').first().click();
       await here.locator('.bcats .btn').click(); assert.equal(await home(), 'Uncategorised'); await here.locator('[data-action=bess]').click(); assert.equal(await home(), 'Essentials');
     }],
+    ['an item without a category is under Uncategorised on every trip', async () => {
+      await open({ width: 402, height: 874 }); const n = await p.evaluate(() => S.trip.cats.includes('_none')); assert.equal(n, false);
+      await tab(p, 'master'); await p.click('[data-action=additem]'); await p.waitForSelector('.nocat'); await p.fill('#ename', 'Quilted gonk'); await shot('phone-uncategorised'); await p.click('.modal .primary'); await p.waitForSelector('.toast:has-text("under Uncategorised")');
+      const seen = () => p.locator('.group:has(h3:text-is("Uncategorised")) .row:has-text("Quilted gonk")').count(); await tab(p, 'trip'); assert.equal(await seen(), 1); await p.click('.tripbtn:has-text("Lake")'); assert.equal(await seen(), 1);
+      await p.click('[data-action=newtrip]'); await p.click('[data-action=confirmnewtrip]'); assert.equal(await seen(), 1); await p.click('[data-action=catsopen]'); assert.equal(await p.locator('.setup .chip.locked').count(), 2); await fits('categories');
+      await p.click('.setup [data-cat=_all]'); assert.equal(await p.getAttribute('.setup [data-cat=_all]', 'aria-pressed'), 'true'); await p.click('.setup [data-cat=_all]'); assert.equal(await seen(), 1);
+    }],
+    ['Check: mark items and whole categories, change back, more than once', async () => {
+      for (const [name, size] of [['iphone', { width: 402, height: 874 }], ['small', { width: 320, height: 600 }], ['desktop', { width: 1280, height: 800 }]]) { await open(size); await p.click('[data-action=check]'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot(name + '-check'); await fits('check'); const over = await p.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollWidth - m.clientWidth; }); assert(over <= 0, 'check pop-up is too wide'); }
+      await open({ width: 402, height: 874 }); const states = () => p.evaluate(() => JSON.stringify(allTripItems().map(i => [i.name, st(i.id).bed, st(i.id).packed, st(i.id).nn, st(i.id).qty])));
+      const left = () => p.evaluate(() => leftToPack().length), rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), before = await states(), n = await left();
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), n); assert.match(await p.textContent('.modal .lead'), new RegExp(`^${n} items not packed`)); assert.equal(await rowOf('Socks').count(), 0);
+      await rowOf('Jeans').locator('.packset').click(); assert.equal(await left(), n - 1); await rowOf('Jeans').locator('.packset').click(); assert.equal(await states(), before);
+      await rowOf('Jeans').locator('.packset').click(); const clothes = p.locator('.cgroup:has(h3:has-text("Clothes"))'), all = clothes.locator('.chead .nnset'); await all.click();
+      assert.equal(await clothes.locator('.crow:not(.done)').count(), 0); assert.equal(await rowOf('Jeans').locator('.packset').getAttribute('aria-pressed'), 'true'); assert.equal(await rowOf('Jumper').locator('.nnset').getAttribute('aria-pressed'), 'true'); assert.equal(await all.isDisabled(), true); // Jeans stays packed
+      await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-check-marked');
+      const toil = p.locator('.cgroup:has(h3:has-text("Toiletries"))'), was = await states(); await toil.locator('.chead .packset').click(); assert.equal(await toil.locator('.crow.done').count(), await toil.locator('.crow').count()); await toil.locator('.chead .packset').click(); assert.equal(await states(), was);
+      await p.click('.modal .actions .primary'); assert.match(await p.textContent('.nnsec summary'), /Not needed/); assert.equal(await row(p, 'Jumper').count(), 0); assert.equal(await row(p, 'Jeans').getAttribute('class'), 'row is-packed');
+      await p.reload(); await p.waitForSelector('.row'); const again = await left(); await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), again); assert.equal(await rowOf('Jeans').count(), 0);
+      while (await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset:enabled').count()) await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset:enabled').first().click();
+      assert.equal(await left(), 0); assert.match(await p.textContent('.modal .lead'), /Nothing left/); await p.click('.modal .actions .primary'); await p.waitForSelector('text=Everything is packed.'); assert.equal(await p.locator('.tripbtn:not(.new)').count(), 2);
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), 0); await p.click('.modal .actions .primary');
+    }],
+    ['Check follows a change from another device', async () => {
+      await open({ width: 402, height: 874 }); await p.click('[data-action=check]'); const n = await p.locator('.crow').count();
+      await p.evaluate(() => { const c = JSON.parse(JSON.stringify(S)), id = leftToPack()[0].id; (c.trip.states[id] ||= {}).packed = true; S = c; refresh(); }); assert.equal(await p.locator('.crow').count(), n); assert.equal(await p.locator('.crow.done').count(), 1);
+      await p.evaluate(() => { const c = JSON.parse(JSON.stringify(S)); [c.trip, c.others[0]] = [c.others[0], c.trip]; S = c; refresh(); }); assert.equal(await p.locator('.modal').count(), 0);
+    }],
+    ['Left to pack: choose a trip, tick, undo', async () => {
+      for (const [name, size, scheme] of [['desktop', { width: 1280, height: 800 }], ['small', { width: 320, height: 600 }], ['dark', { width: 402, height: 874 }, 'dark'], ['iphone', { width: 402, height: 874 }]]) { await open(size, scheme); await tab(p, 'left'); await shot(name + '-left'); await fits('left to pack'); }
+      const n = await p.evaluate(() => leftToPack().length), rows = () => p.locator('.row').count(); assert.equal(await rows(), n); assert.equal(await row(p, 'Socks').count(), 0); assert.match(await p.textContent('.tripbtn[aria-current]'), new RegExp(`${n} left`));
+      await row(p, 'Jeans').locator('.bed').click(); assert.equal(await rows(), n); await row(p, 'Jeans').locator('.packed').click(); assert.equal(await rows(), n - 1); await p.locator('.row .tick.packed').first().click(); assert.equal(await rows(), n - 1); // a second tap straight away is ignored
+      await p.click('[data-action=undo]'); assert.equal(await rows(), n); assert.equal(await row(p, 'Jeans').locator('.bed').getAttribute('aria-pressed'), 'true');
+      await p.click('.tripbtn:has-text("Lake")'); assert.equal(await p.locator('h1').textContent(), 'Left to pack'); assert.equal(await rows(), await p.evaluate(() => shownItems().length)); await row(p, 'Socks').waitFor();
+      await p.evaluate(() => { leftToPack().forEach(i => { st(i.id).packed = true; }); save(); render(); }); await p.waitForSelector('.leftdone:has-text("Everything is packed")'); await shot('iphone-left-done');
+      await open({ width: 1280, height: 800 }); await tab(p, 'left'); const m = await rows(); await p.keyboard.press('s'); await p.keyboard.press('e'); await p.keyboard.press('e'); assert.equal(await rows(), m - 2); await p.keyboard.press('n'); assert.equal(await rows(), m - 3);
+      await p.evaluate(() => { S.others = []; S.trip = PackingSync.noTrip(); save(); render(); }); await p.waitForSelector('text=You have no trips');
+    }],
+    ['iPhone: how to add the site to the Home Screen, and the app itself', async () => {
+      const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+      for (const app of [false, true]) {
+        const c = await browser.newContext({ userAgent: ua, viewport: { width: 402, height: 874 } }); await route(c); if (app) await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+        p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto('file://' + path.join(SITE, 'index.html')); assert.equal((await p.textContent('.login')).includes("Safari's sign-in"), app); if (app) await shot('iphone-app-signin'); await p.click('[data-action=signin]');
+        await settings(p, 'general'); assert.equal(await p.locator('h2:text-is("Add to your Home Screen")').count(), app ? 0 : 1); if (!app) await shot('iphone-addhome');
+      }
+      const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'); for (const [, f] of html.matchAll(/apple-touch-(?:icon|startup-image)" href="([^"]+)"/g)) assert(fs.existsSync(path.join(SITE, f)), f);
+    }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);
   await browser.close();

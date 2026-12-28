@@ -43,3 +43,17 @@ async function start() {
 
 start();
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !PREVIEW) navigator.serviceWorker.register('sw.js');
+
+/* The Home Screen app has no reload button and can stay open for days. When it comes back after half an hour or more,
+   it reloads if a newer version of the site is out, unless something is open, being typed or not yet synced. */
+if (isApp && !PREVIEW) {
+  let left = Date.now();
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { left = Date.now(); return; }
+    if (Date.now() - left < 30 * 60000 || !navigator.onLine) return;
+    const version = html => (html.match(/name="version" content="([^"]+)"/) || [])[1];
+    const live = version(await fetch('./', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').catch(() => ''));
+    const busy = modalRoot.innerHTML || document.activeElement.matches('input,textarea,select') || ui.preview || ui.importText || account.sync?.hasUnsent();
+    if (live && live !== document.querySelector('meta[name=version]').content && !busy) location.reload();
+  });
+}

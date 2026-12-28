@@ -56,8 +56,8 @@ function groupItems(list, keysOf) {
   list.forEach(it => { const keys = keysOf(it); (keys.length ? keys : ['_none']).forEach(k => (groups[k] ||= []).push(it)); });
   return ['_ess', ...S.categories.map(c => c.id), '_none'].filter(k => groups[k]).map(k => [k, groups[k]]);
 }
-const groupName = k => k === '_ess' ? 'Essentials' : catName(k);
-const groupStyle = k => k === '_ess' ? '--cc:var(--green)' : cc(k);
+const groupName = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
+const groupStyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
 const MFOLD_KEY = LOOK_KEY + '-master';
 const mfold = read(MFOLD_KEY) || {}; // groups folded on the Items tab, separately on each device
 
@@ -80,7 +80,7 @@ function editModal() {
     </div></div>
     <div class="field"><span class="label">Categories</span><div class="chips">
       ${S.categories.map(c => `<button type="button" class="chip" style="${cc(c.id)}" data-action="ecat" data-cat="${c.id}" aria-pressed="${e.cats.includes(c.id)}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}
-    </div><div class="quickadd"><input class="input" name="newcat" form="newcat" value="${esc(e.newcat)}" maxlength="60" placeholder="New category" aria-label="New category name"><button class="btn" form="newcat">Add</button></div></div>
+    </div>${!e.cats.length && !e.essential ? '<p class="nocat"><b>Uncategorised.</b> It shows on every trip until you pick a category.</p>' : ''}<div class="quickadd"><input class="input" name="newcat" form="newcat" value="${esc(e.newcat)}" maxlength="60" placeholder="New category" aria-label="New category name"><button class="btn" form="newcat">Add</button></div></div>
     <div class="actions">
       ${e.id ? `<button type="button" class="btn danger left${ui.confirmDelete ? ' solid' : ''}" data-action="delitem">${ui.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>` : ''}
       <button type="button" class="btn quiet" data-action="closemodal">Cancel</button>
@@ -147,7 +147,7 @@ Object.assign(onSubmit, {
     const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
     if (existing) setAmount(Object.assign(existing, data), ownAmount(e2));
     else S.items.push(setAmount({ id: uid(), ...data }, ownAmount(e2)));
-    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added`);
+    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added${e2.cats.length || e2.essential ? '' : ' under Uncategorised'}`);
   },
 });
 

@@ -5,7 +5,7 @@
   :root{font-size:16px;--row-h:40px;--tick:32px}
 
   /* ---------- frame ---------- */
-  .main{padding:10px max(var(--gutter),env(safe-area-inset-right)) calc(74px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
+  .main{padding:calc(10px + env(safe-area-inset-top)) max(var(--gutter),env(safe-area-inset-right)) calc(74px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
   .tabbar{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
   .tabbar button{padding:6px 0 5px;gap:1px;font-size:12px}
   .toast{bottom:calc(62px + env(safe-area-inset-bottom))}
@@ -60,6 +60,11 @@
   .quickadd-note{font-size:13px}
   .nnsec{margin-top:14px}
   .nnrow{padding-block:2px}
+
+  /* ---------- check pop-up, left to pack ---------- */
+  .checkbtn{min-height:40px;padding:5px 12px}
+  .lefthead{min-height:40px;margin-bottom:6px}
+  .leftsum{margin-bottom:10px;font-size:14px}
 
   /* ---------- master list ---------- */
   .page-head{min-height:40px;margin-bottom:4px}

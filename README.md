@@ -15,6 +15,10 @@ A packing list site. Anyone can sign in with Google and gets their own private l
 
 **If Claude can't reach GitHub:** Claude gives you a zip instead. Unzip it, choose **Add file > Upload files** on this page, drag in everything from the unzipped folder, then choose **Commit changes**.
 
+## On an iPhone
+
+In Safari, open the site, tap **Share**, then **Add to Home Screen**. Open it from there and sign in once more, because the app doesn't share Safari's sign-in. It picks up new versions by itself when you come back to it, or when you close and reopen it.
+
 ## Things you can change yourself
 
 Open the file here, choose the pencil icon, edit, then **Commit changes**.
