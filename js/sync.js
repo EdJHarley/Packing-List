@@ -2,7 +2,7 @@
    Everything for one person lives in one document, users/{uid}:
      items      { itemId: { name, note, rule, essential, cats, at, amount } }   amount: only if the item has its own, otherwise its rule's
      categories { categoryId: { name, color, pos } }
-     trip       { id, name, nights, cats }, the trip that's open
+     trip       { id, name, nights, cats }, the trip that's open. Its id is 'none' when there are no trips
      rules      { ruleId: { name, kind, amount, every, extra, max, pos } }
      packing    { tripId: { name, nights, cats, at, states: { itemId: {...} }, extras: { itemId: { name, at } } } }, every trip
      templateAt when this person copied the template, or absent if they haven't
@@ -20,6 +20,7 @@
 'use strict';
 const SDK = document.querySelector('link[href$="firebase-app.js"]').href.replace('firebase-app.js', ''); // the Firebase version is set in index.html
 const TRIP_FIELDS = ['name', 'nights', 'cats', 'at'];
+const NO_TRIP = 'none', noTrip = () => ({ id: NO_TRIP, at: 0, name: '', nights: 3, cats: [], states: {}, extras: [] });
 const LOCAL_WAIT = 400; // ms to group quick changes, such as typing a trip name
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -48,7 +49,7 @@ function toDoc(S) {
   stamp(S.items, d.items, it => ({ name: it.name, note: it.note || '', rule: it.rule || 'one', essential: !!it.essential, cats: [...it.cats], at: it.at, ...(it.amount && { amount: it.amount }) }));
   S.categories.forEach((c, pos) => { d.categories[c.id] = { name: c.name, color: c.color, pos }; });
   S.rules.forEach((r, pos) => { const { name, kind, amount, every, extra, max } = { ...newRule(), ...r }; d.rules[r.id] = { name, kind, amount, every, extra, max, pos }; });
-  [S.trip, ...(S.others || [])].forEach(t => {
+  [S.trip, ...(S.others || [])].filter(t => t.id !== NO_TRIP).forEach(t => {
     const states = {}, extras = {};
     Object.entries(t.states).forEach(([id, s]) => {
       const o = {};
@@ -71,14 +72,17 @@ function fromDoc(d) {
     Object.entries(p.states || {}).forEach(([k, s]) => { states[k] = { bed: false, packed: false, nn: false, ...s }; });
     return { id, at: t.at, name: t.name, nights: t.nights, cats: t.cats, states, extras: toList(p.extras, byAt).filter(x => x.name) };
   };
+  // The last trip was deleted here while another was added on a device that was offline: open that one
+  const saved = Object.keys(packing).filter(id => id !== NO_TRIP && isTrip(packing[id])).map(id => readTrip(id, e.trip)).sort(byAt);
+  const trip = open.id !== NO_TRIP ? readTrip(open.id, open) : saved[saved.length - 1] || noTrip();
   const byPos = (a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1);
   const rules = toList(d.rules, byPos).filter(r => r.name).map(({ pos, ...r }) => ({ ...newRule(), ...r }));
   return {
     items: toList(d.items, byAt).filter(it => it.name).map(it => ({ note: '', rule: 'one', essential: false, cats: [], ...it })),
     categories: toList(d.categories, byPos).filter(c => c.name).map(({ pos, ...c }) => ({ color: 0, ...c })),
     rules: rules.length ? rules : e.rules,
-    trip: readTrip(open.id, open),
-    others: Object.keys(packing).filter(id => id !== open.id && isTrip(packing[id])).map(id => readTrip(id, e.trip)).sort(byAt),
+    trip,
+    others: saved.filter(t => t.id !== trip.id),
     templateAt: d.templateAt || 0,
   };
 }
@@ -234,5 +238,5 @@ async function connect(config, handlers) {
     },
   };
 }
-window.PackingSync = { connect, emptyState, defaultRules, newRule, toDoc, fromDoc, storedDoc, diff };
+window.PackingSync = { NO_TRIP, noTrip, connect, emptyState, defaultRules, newRule, toDoc, fromDoc, storedDoc, diff };
 })();

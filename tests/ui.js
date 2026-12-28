@@ -89,7 +89,8 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       assert.deepEqual((await bar()).slice(0, 2), before); await p.click('.tripbtn:has-text("Peak")'); await p.click('[data-action=deltrip]'); await shot('phone-deltrip'); await p.click('[data-action=confirmdeltrip]');
       assert.deepEqual(await bar(), before); await p.click('[data-action=undo]'); assert.equal((await bar()).length, 3); await p.reload(); await p.waitForSelector('.row'); assert.equal((await bar()).length, 3);
       for (let i = 0; i < 3; i++) { await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); }
-      assert.match((await bar()).join(), /^Unnamed trip/); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Rome'); await p.click('[data-action=confirmnewtrip]'); assert.equal((await bar()).length, 1);
+      assert.equal((await bar()).length, 0); assert.equal(await p.locator('.trip-name, .row').count(), 0); assert.equal(await p.locator('.main [data-action=newtrip]').count(), 1); await shot('phone-notrips'); await fits('no trips');
+      await p.click('[data-action=undo]'); assert.equal((await bar()).length, 1); await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); await p.reload(); await p.waitForSelector('text=You have no trips'); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Rome'); await p.click('[data-action=confirmnewtrip]'); assert.equal((await bar()).length, 1);
     }],
     ['the usual amount applies to every trip, and a change on one trip stays there', async () => {
       const val = () => row(p, 'Mug').locator('.val').textContent(), go = n => p.click(`.tripbtn:has-text("${n}")`);

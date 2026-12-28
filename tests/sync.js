@@ -78,6 +78,16 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       await A.click('[data-action=deltrip]'); await A.click('[data-action=confirmdeltrip]'); await B.waitForFunction(() => trips().length === 1 && S.trip.name === 'Rome!'); assert.equal(await B.locator('.is-packed').count(), 3);
       await A.click('[data-action=undo]'); await B.waitForFunction(() => trips().length === 2 && S.trip.name === 'Leeds'); assert.equal(await B.locator('.tick.bed[aria-pressed=true]').count(), 1);
     }],
+    ['with the last trip deleted there are none, on every device and after a reload, and Undo brings it back', async () => {
+      const del = async p => { await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); }, none = p => p.waitForSelector('text=You have no trips', { timeout: 40000 });
+      G = await device('trips@example.com'); await importText(G, 'Essentials:\nHat\nCoat'); await tab(G, 'trip'); await G.fill('.trip-name', 'Oslo'); await row(G, 'Hat').locator('.tick.packed').click();
+      G2 = await device('trips@example.com'); await G2.waitForFunction(() => document.querySelector('.trip-name')?.value === 'Oslo'); await del(G); await none(G); await none(G2);
+      await G.click('[data-action=undo]'); await G2.waitForSelector('.row.is-packed'); assert.equal(await G2.inputValue('.trip-name'), 'Oslo');
+      // deleted offline, while the other device ticks something on that trip
+      await G.context().setOffline(true); await G.waitForSelector('#offline:not([hidden])'); await del(G); await none(G); await row(G2, 'Coat').locator('.tick.bed').click(); await G2.waitForTimeout(700);
+      await G.context().setOffline(false); await none(G2); await none(G); await G2.waitForTimeout(700); await G2.reload(); await none(G2);
+      await G2.click('[data-action=newtrip]'); await G2.fill('#tname', 'Bergen'); await G2.click('[data-action=confirmnewtrip]'); await G.waitForFunction(() => document.querySelector('.trip-name')?.value === 'Bergen'); assert.equal(await G.locator('.tripbtn:not(.new)').count(), 1); assert.equal(await G.locator('.is-packed').count(), 0);
+    }],
     ['a trip saved before there were several trips stays complete when another is added', async () => {
       G = await device('older@example.com'); await G.waitForSelector('text=Your master list is empty'); await settings(G, 'general'); await G.waitForSelector('text=Everything is synced.');
       const id = (await raw('users')).documents.sort((a, b) => a.createTime < b.createTime ? 1 : -1)[0].name.split('/').pop();
@@ -129,7 +139,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       const { name, nights, cats } = before.fields.trip.mapValue.fields; Object.assign(before.fields.packing.mapValue.fields.t1.mapValue.fields, { name, nights, cats, at: { integerValue: '0' } }); assert.deepEqual(after.fields, before.fields);
     }],
     ['sign-out clears the copy on this device', async () => {
-      await settings(B, 'general'); await B.waitForSelector('text=Everything is synced.'); await B.click('[data-action=signout]'); await B.waitForSelector('[data-action=signin]');
+      await settings(B, 'general'); await B.waitForSelector('text=Everything is synced.'); await Promise.all([B.waitForEvent('load'), B.click('[data-action=signout]')]); /* signing out ends with a reload */ await B.waitForSelector('[data-action=signin]');
       assert.deepEqual(await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name).filter(n => n.startsWith('firestore'))), []);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],

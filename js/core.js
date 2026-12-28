@@ -1,6 +1,7 @@
 /* The base every other file builds on: saved data, shared helpers and drawing the page.
    S         this person's lists: items, categories, rules, trips and templateAt (see sync.js for how they are stored).
              S.trip is the trip that's open; S.others are the rest. trips() gives them all, oldest first.
+             With no trips at all, trips() is empty and S.trip is a blank stand-in that is never shown.
    ui        what is open or being typed on this screen; never saved
    onClick   what each button does. A button with data-action="x" runs onClick.x(button, its data-id, "x").
    onSubmit  forms with data-form="x"; onInput and onChange: fields with data-input="x"
@@ -43,7 +44,7 @@ const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories
 const restore = json => Object.assign(S, JSON.parse(json));
 
 /* ---------- looking things up ---------- */
-const trips = () => [S.trip, ...S.others].sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
+const trips = () => [S.trip, ...S.others].filter(t => t.id !== PackingSync.NO_TRIP).sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
 const st = id => (S.trip.states[id] ||= { bed:false, packed:false, nn:false });
 const cat = id => S.categories.find(c => c.id === id);
 const catOrder = id => S.categories.findIndex(c => c.id === id);

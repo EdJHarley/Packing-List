@@ -3,6 +3,7 @@
 
 function tripView() {
   if (!S.items.length && !S.trip.extras.length && !S.others.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button>${templateOffer()}</div>`;
+  if (!trips().length) return `<div class="empty"><p>You have no trips. Add one to start packing.</p><button class="btn primary" data-action="newtrip">New trip</button></div>`;
   const items = shownItems();
   const packed = items.filter(it => st(it.id).packed).length;
   const bedOnly = items.filter(it => st(it.id).bed && !st(it.id).packed).length;
@@ -140,14 +141,14 @@ function tripsBar() {
 
 /* Makes t the open trip. keep: whether the trip that was open stays in the list. */
 function showTrip(t, keep) {
-  S.others = [...S.others.filter(x => x.id !== t.id), ...(keep ? [S.trip] : [])];
+  S.others = [...S.others.filter(x => x.id !== t.id), ...(keep && S.trip.id !== PackingSync.NO_TRIP ? [S.trip] : [])];
   S.trip = t; ui.focusId = null; ui.nnOpen = false; ui.catsOpen = false;
 }
 
 function deleteTrip(id) {
-  const gone = trips().find(t => t.id === id); if (!gone) return;
+  const gone = trips().find(t => t.id === id); if (!gone) { closeModal(); return; }
   const wasOpen = gone === S.trip, list = trips(), i = list.indexOf(gone);
-  if (wasOpen) showTrip(list[i + 1] || list[i - 1] || newTrip({ name: '', nights: 3, cats: [] }), false);
+  if (wasOpen) showTrip(list[i + 1] || list[i - 1] || PackingSync.noTrip(), false);
   else S.others = S.others.filter(t => t !== gone);
   save(); closeModal(); render(); window.scrollTo(0, 0);
   toast(`${tripName(gone)} deleted`, () => {
@@ -191,7 +192,7 @@ Object.assign(onClick, {
   },
   confirmdeltrip() { deleteTrip(ui.deltrip); },
   newtrip() {
-    if (S.others.length + 1 >= MAX_TRIPS) { toast(`You can have ${MAX_TRIPS} trips at once. Delete one first.`); return; }
+    if (trips().length >= MAX_TRIPS) { toast(`You can have ${MAX_TRIPS} trips at once. Delete one first.`); return; }
     ui.nt = { name: '', nights: 3, cats: [] }; openModal(newTripModal());
   },
   ntnights(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
