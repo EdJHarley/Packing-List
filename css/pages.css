@@ -105,9 +105,10 @@
 .nnsec summary svg{width:16px;height:16px;color:var(--flint);transition:transform .15s}
 .nnsec[open] summary svg{transform:rotate(90deg)}
 .nnrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px var(--gutter);min-height:var(--row-h);overflow-wrap:anywhere}
-.trip-actions{margin-top:30px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
-.kbd-hint{font-size:14px;line-height:1.7;color:var(--muted);display:none}
-@media (min-width:900px) and (hover:hover){.kbd-hint{display:block}}
+/* Keyboard shortcuts at the top of the trip page, on computers only */
+.kbd-hint{display:none;flex-wrap:wrap;gap:4px 18px;margin:0 0 18px;font-size:14px;line-height:1.7;color:var(--muted)}
+.kbd-hint span{white-space:nowrap}
+@media (min-width:900px) and (hover:hover){.kbd-hint{display:flex}.row{scroll-margin-top:52px}}
 kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-radius:5px;padding:1px 6px;margin-right:2px;background:var(--surface)}
 
 /* ---------- master ---------- */

@@ -115,6 +115,19 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await settings(p, 'cats'); await p.click('[aria-label="Choose items in Beach"]'); await p.fill('[data-input=cisearch]', 'Towel'); await p.click('[data-action=ciadd]'); await p.waitForSelector('.dups:has-text("Beach towel")');
       await p.click('[data-action=dupback]'); assert.equal(await p.inputValue('[data-input=cisearch]'), 'Towel'); await p.keyboard.press('Enter'); await p.click('[data-action=dupadd]'); assert.equal(await count(), before + 3); await p.waitForSelector('#cilist'); await p.click('.modal .primary');
     }],
+    ['keyboard shortcuts on a computer', async () => {
+      await open({ width: 1280, height: 800 }); const key = k => p.keyboard.press(k), at = () => p.evaluate(() => { const a = document.activeElement, g = a.closest('.group'); return [g && [...app.querySelectorAll('.group')].indexOf(g), a.className.split(' ')[0]]; });
+      const ticks = () => p.evaluate(() => [...document.activeElement.querySelectorAll('.tick')].map(t => t.getAttribute('aria-pressed')).join());
+      await p.evaluate(() => { S.trip.cats = S.categories.map(c => c.id); S.trip.states = {}; save(); render(); }); assert.equal(await p.isVisible('.kbd-hint'), true); await shot('desktop-keys');
+      await key('q'); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0); await key('s'); assert.deepEqual(await at(), [0, 'row']);
+      await key('q'); assert.equal(await ticks(), 'true,false'); await key('e'); assert.equal(await ticks(), 'true,true'); await key('b'); await key('p'); assert.equal(await ticks(), 'true,true'); await key('q'); assert.equal(await ticks(), 'false,false');
+      await key('ArrowDown'); await key('s'); assert.deepEqual(await at(), [1, 'row']); await key('w'); assert.deepEqual(await at(), [0, 'row']); await key('w'); assert.deepEqual(await at(), [0, 'row']);
+      await p.locator('.ghead').nth(1).click(); assert.deepEqual(await at(), [1, 'ghead']); await key('ArrowDown'); assert.deepEqual(await at(), [2, 'row']); await key('w'); assert.deepEqual(await at(), [1, 'ghead']); await key('ArrowUp'); assert.deepEqual(await at(), [0, 'row']);
+      const n = await p.locator('.group').count(); for (let i = 0; i < n + 2; i++) { await key('s'); const top = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); assert(top, 'the item jumped to is on screen'); }
+      assert.equal((await at())[0], n - 1); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('desktop-keys-jump'); await p.fill('.trip-name', ''); await p.focus('.trip-name'); await p.keyboard.type('swqe'); assert.equal(await p.inputValue('.trip-name'), 'swqe'); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0);
+      await p.click('[data-action=newtrip]'); await p.evaluate(() => document.activeElement.blur()); await key('s'); assert.equal((await at())[0], null); await key('Escape'); await tab(p, 'master'); await key('s'); await key('w');
+      await p.setViewportSize({ width: 390, height: 844 }); await tab(p, 'trip'); assert.equal(await p.isVisible('.kbd-hint'), false);
+    }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
       assert.equal(await p.locator('table.preview tbody tr').count(), 3); assert.equal(await p.locator('.warn').count(), 0);
