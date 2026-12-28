@@ -15,7 +15,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
   await run([
     ...Object.entries(sizes).map(([name, args]) => [`every page fits: ${name}`, async () => {
       await open(...args); await shot(name + '-trip'); await fits('trip');
-      await tab(p, 'master'); await fits('master'); await p.click('[data-m=import]'); await shot(name + '-import'); await fits('import');
+      await tab(p, 'master'); await fits('master'); await p.click('[data-m=import]'); await shot(name + '-import'); await fits('import'); await p.click('[data-m=bulk]'); await p.click('.bopen'); await p.click('.brow:nth-child(3) .bsel button'); await shot(name + '-bulk'); await fits('bulk edit'); await p.click('[data-action=bedit]'); await shot(name + '-bulkedit'); await fits('bulk pop-up'); await p.click('.modal .quiet');
       for (const s of ['general', 'cats', 'rules']) { await settings(p, s); await shot(`${name}-${s}`); await fits(s); }
     }]),
     ['Excel download and upload keep everything', async () => {
@@ -110,6 +110,29 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       server.close(); server.closeAllConnections(); await c.unroute(/gstatic|googleapis\.com\/css/); await c.setOffline(true); await p.reload(); await p.waitForSelector('[data-action=signin]', { timeout: 9000 });
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
+    ['bulk edit: change in place, several at once, undo, delete', async () => {
+      await open({ width: 1280, height: 800 }); const all = await items(), it = name => p.evaluate(n => { const i = S.items.find(x => x.name === n); return i && { ...i, cats: i.cats.map(catName).sort(), rule: ruleOf(i).name }; }, name);
+      const pick = async (...names) => { for (const n of names) await p.click(`[aria-label="Select ${n}"]`); }, names = () => p.locator('[data-input=bname]').evaluateAll(x => x.map(i => i.value));
+      await tab(p, 'master'); await p.click('[data-m=bulk]'); const [a, b, c, d] = await names(); assert.equal((await names()).length, all.length);
+      const first = p.locator('[data-input=bname]').first(); await first.fill('Zebra hat'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.activeElement.value), b); assert.equal((await names())[0], 'Zebra hat');
+      await first.fill(' '); await p.keyboard.press('Enter'); assert.equal(await first.inputValue(), 'Zebra hat'); await first.fill('Nope'); await p.keyboard.press('Escape'); await first.fill(a); await p.keyboard.press('Tab'); assert.deepEqual(await items(), all);
+      const row1 = p.locator('.brow').first(), was = await it(a); await row1.locator('.bopen').click(); const chip = row1.locator('.chip[aria-pressed=false]').first(), cat = (await chip.textContent()).trim(); await chip.click();
+      await row1.locator('[data-action=bess]').click(); await row1.locator('select').selectOption({ label: 'Choose each trip' }); await row1.locator('[data-input=bamount]').fill('4'); await p.keyboard.press('Tab');
+      const now = await it(a); assert(now.cats.includes(cat)); assert.equal(now.essential, !was.essential); assert.equal(now.rule, 'Choose each trip'); assert.equal(now.amount, 4);
+      const mid = await items(); await pick(b); await p.click(`[aria-label="Select ${d}"]`, { modifiers: ['Shift'] }); assert.match(await p.textContent('.bbox'), /3 selected/);
+      await p.fill('[data-input=search]', 'zzz'); assert.match(await p.textContent('.bbox'), /3 not in view/); await p.fill('[data-input=search]', '');
+      await p.click('[data-action=bedit]'); await p.click('.modal .primary'); assert.deepEqual(await items(), mid); // nothing chosen, nothing changed
+      await p.click('[data-action=bedit]'); const cats = p.locator('.modal .chip'), n = await cats.count();
+      for (let i = 0; i < n; i++) if (await cats.nth(i).getAttribute('aria-pressed') !== 'true') await cats.nth(i).click();
+      await p.click('.modal .rules button:has-text("Nights + 1")'); await p.click('.modal .primary');
+      for (const x of [b, c, d]) { const i = await it(x), o = mid.find(y => y.name === x); assert.equal(i.cats.length, n); assert.equal(i.rule, 'Nights + 1'); assert.equal(i.essential, o.essential); assert.equal(i.note, o.note); }
+      await p.click('[data-action=undo]'); assert.deepEqual(await items(), mid);
+      await p.evaluate(n => { st(S.items.find(i => i.name === n).id).packed = true; save(); }, b); const trip = () => p.evaluate(() => JSON.stringify(S.trip.states)), ticks = await trip();
+      await pick(b, c); await p.click('[data-action=bdel]'); await p.click('[data-action=confirmbdel]'); assert.equal((await items()).length, all.length - 2); assert.notEqual(await trip(), ticks);
+      await p.click('[data-action=undo]'); assert.deepEqual(await items(), mid); assert.deepEqual(JSON.parse(await trip()), JSON.parse(ticks));
+      await p.click('[data-action=bselall]'); assert.match(await p.textContent('.bbox'), new RegExp(`${all.length} selected`)); await p.click('[data-action=bclear]'); assert.equal(await p.locator('.bbox').count(), 0);
+      await p.reload(); await p.waitForSelector('.main'); assert.deepEqual(await items(), mid);
+    }],
   ], () => [p]);
   await browser.close();
 })();

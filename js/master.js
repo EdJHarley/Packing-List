@@ -3,10 +3,10 @@
 
 function masterView() {
   const seg = `<div class="seg" role="tablist">
-    ${[['items', `Items (${S.items.length})`], ['import', 'Import']].map(([k, l]) => `<button data-action="mtab" data-m="${k}" aria-current="${ui.mtab === k}">${l}</button>`).join('')}
+    ${[['items', `Items (${S.items.length})`], ['bulk', 'Bulk edit'], ['import', 'Import']].map(([k, l]) => `<button data-action="mtab" data-m="${k}" aria-current="${ui.mtab === k}">${l}</button>`).join('')}
   </div>`;
   let body = '';
-  if (ui.mtab === 'items') {
+  if (ui.mtab !== 'import') {
     body = `<div class="toolbar">
       <input class="input" type="search" data-input="search" placeholder="Search items" value="${esc(ui.search)}" aria-label="Search items">
       <select class="input" data-input="mfilter" aria-label="Filter by category">
@@ -15,11 +15,11 @@ function masterView() {
         ${S.categories.map(c => `<option value="${c.id}" ${ui.mfilter === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
         <option value="_none" ${ui.mfilter === '_none' ? 'selected' : ''}>Uncategorised</option>
       </select>
-    </div><div id="mlist">${masterList()}</div>`;
+    </div><div id="mlist">${masterBody()}</div>`;
   } else {
     body = ui.preview ? previewView() : importView();
   }
-  return `<div class="page-head"><h1>Master list</h1>${ui.mtab === 'items' ? '<button class="btn primary" data-action="additem">Add item</button>' : ''}</div>${seg}${body}`;
+  return `<div class="page-head"><h1>Master list</h1>${ui.mtab !== 'import' ? '<button class="btn primary" data-action="additem">Add item</button>' : ''}</div>${seg}${body}`;
 }
 
 function itemTags(it) {
@@ -27,10 +27,17 @@ function itemTags(it) {
     + (itemCats(it).length ? itemCats(it).map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') : it.essential ? '' : '<span class="tag">Uncategorised</span>');
 }
 
-function masterList() {
+const masterBody = () => ui.mtab === 'bulk' ? bulkView() : masterList(); // bulkView is in bulk.js
+
+/* The items that match the search and filter, plus the one with the id in `keep` */
+function masterItems(keep) {
   const q = ui.search.trim().toLowerCase(), f = ui.mfilter;
-  const list = S.items.filter(it => (!q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q))
+  return S.items.filter(it => it.id === keep || (!q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q))
     && (!f || (f === '_ess' ? it.essential : f === '_none' ? !itemCats(it).length : it.cats.includes(f)))).sort(byName);
+}
+
+function masterList() {
+  const list = masterItems();
   if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button>${templateOffer()}</div>`;
   if (!list.length) return `<div class="empty"><p>No items match.</p></div>`;
   return `<div class="sheet">${list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
@@ -117,9 +124,9 @@ Object.assign(onSubmit, {
 });
 
 Object.assign(onInput, {
-  search(t) { ui.search = t.value; document.getElementById('mlist').innerHTML = masterList(); },
+  search(t) { ui.search = t.value; document.getElementById('mlist').innerHTML = masterBody(); },
 });
 
 Object.assign(onChange, {
-  mfilter(t) { ui.mfilter = t.value; document.getElementById('mlist').innerHTML = masterList(); },
+  mfilter(t) { ui.mfilter = t.value; document.getElementById('mlist').innerHTML = masterBody(); },
 });
