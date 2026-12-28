@@ -11,11 +11,11 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
   const upload = (name, buffer) => p.setInputFiles('input[type=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
   const save = async action => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-action=${action}]`)]); const f = path.join(SHOTS || os.tmpdir(), d.suggestedFilename()); await d.saveAs(f); return f; };
   const items = () => p.evaluate(() => S.items.map(({ at, id, ...it }) => ({ ...it, cats: it.cats.map(catName).sort(), rule: ruleOf(it).name })).sort(byName));
-  const sizes = { phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
+  const sizes = { iphone16pro: [{ width: 402, height: 874 }], phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
   await run([
     ...Object.entries(sizes).map(([name, args]) => [`every page fits: ${name}`, async () => {
       await open(...args); await shot(name + '-trip'); await fits('trip');
-      await tab(p, 'master'); await fits('master'); await p.click('[data-m=import]'); await shot(name + '-import'); await fits('import');
+      await tab(p, 'master'); await fits('master'); await p.click('[data-m=import]'); await shot(name + '-import'); await fits('import'); await p.click('[data-m=bulk]'); await p.click('.bopen'); await p.click('.brow:nth-child(3) .bsel button'); await shot(name + '-bulk'); await fits('bulk edit'); await p.click('[data-action=bedit]'); await shot(name + '-bulkedit'); await fits('bulk pop-up'); await p.click('.modal .quiet');
       for (const s of ['general', 'cats', 'rules']) { await settings(p, s); await shot(`${name}-${s}`); await fits(s); }
     }]),
     ['Excel download and upload keep everything', async () => {
@@ -65,10 +65,12 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
     ["an item's own usual amount: set, trip, Excel, clear", async () => {
       const val = () => row(p, 'Mug').locator('.val').textContent(), openMug = async () => { await tab(p, 'master'); await p.click('.mrow:has-text("Mug")'); };
       const stored = () => p.evaluate(() => { const S2 = PackingSync.fromDoc(JSON.parse(JSON.stringify(PackingSync.toDoc(S)))); return S2.items.find(i => i.name === 'Mug').amount; });
-      await openMug(); await p.click('.modal [data-action=erule]:has-text("Nights + 1")'); assert.equal(await p.locator('.modal .amount').count(), 0);
-      await p.click('.modal [data-action=erule]:has-text("Choose each trip")'); assert.equal(await p.textContent('.modal .amount .val'), '1'); assert.equal(await p.isDisabled('.modal [data-action=eamount][data-d="-1"]'), true);
-      for (let i = 0; i < 3; i++) await p.click('.modal [data-action=eamount][data-d="1"]');
-      await p.locator('.modal .amount').scrollIntoViewIfNeeded(); await shot('phone-amount'); await fits('item pop-up'); await p.click('.modal .primary'); await shot('phone-amount-list');
+      await openMug(); await p.click('.modal [data-action=erule]:has-text("Nights + 1")'); const pick = p.locator('.modal .rulebox:has-text("Choose each trip")'); assert.equal(await pick.locator('.val').textContent(), '1'); assert.equal(await pick.locator('[data-d="-1"]').isDisabled(), true);
+      for (let i = 0; i < 3; i++) await pick.locator('[data-d="1"]').click(); // picks the rule too
+      assert.equal(await pick.locator('.rulepick').getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => document.activeElement.dataset.action), 'eamount');
+      await p.click('.modal [data-action=erule]:has-text("Always 3")'); const bb = await pick.boundingBox(); await p.mouse.click(bb.x + bb.width - 4, bb.y + bb.height - 4); assert.equal(await pick.locator('.rulepick').getAttribute('aria-pressed'), 'true'); assert.equal(await pick.locator('.val').textContent(), '1'); // anywhere in the box picks it
+      for (let i = 0; i < 3; i++) await pick.locator('[data-d="1"]').click();
+      await pick.scrollIntoViewIfNeeded(); await shot('phone-amount'); await fits('item pop-up'); await p.click('.modal .primary'); await shot('phone-amount-list');
       assert.equal(await p.textContent('.mrow:has-text("Mug") .mrule'), 'Choose each trip: 4'); assert.equal(await stored(), 4);
       await p.evaluate(() => { S.trip.cats = S.categories.map(c => c.id); save(); }); await tab(p, 'trip'); assert.equal(await val(), '4');
       await row(p, 'Mug').locator('[data-d="1"]').click(); assert.equal(await val(), '5'); await p.click('[data-action=qtyreset]'); assert.equal(await val(), '4');
@@ -79,7 +81,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
         if (how === 'replace') { await p.click('[data-action=askreplace]'); await p.click('[data-action=confirmreplace]'); } else await p.click('[data-action=doimport]');
         assert.deepEqual(await items(), before);
       }
-      await openMug(); for (let i = 0; i < 3; i++) await p.click('.modal [data-action=eamount][data-d="-1"]'); await p.click('.modal .primary'); assert.equal(await stored(), undefined);
+      await openMug(); for (let i = 0; i < 3; i++) await p.click('.modal .rulebox:has-text("Choose each trip") [data-d="-1"]'); await p.click('.modal .primary'); assert.equal(await stored(), undefined);
     }],
     ['trips: add, switch, delete, undo', async () => {
       await open({ width: 390, height: 844 }); const bar = () => p.locator('.tripbtn:not(.new)').allInnerTexts(), before = await bar(); assert.equal(before.length, 2);
@@ -94,11 +96,37 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
     }],
     ['the usual amount applies to every trip, and a change on one trip stays there', async () => {
       const val = () => row(p, 'Mug').locator('.val').textContent(), go = n => p.click(`.tripbtn:has-text("${n}")`);
-      const usual = async (d, n) => { await tab(p, 'master'); await p.click('.mrow:has-text("Mug")'); for (let i = 0; i < n; i++) await p.click(`.modal [data-action=eamount][data-d="${d}"]`); await p.click('.modal .primary'); await tab(p, 'trip'); };
+      const usual = async (d, n) => { await tab(p, 'master'); await p.click('.mrow:has-text("Mug")'); for (let i = 0; i < n; i++) await p.click(`.modal .rulebox:has-text("Choose each trip") [data-d="${d}"]`); await p.click('.modal .primary'); await tab(p, 'trip'); };
       await tab(p, 'master'); await p.click('[data-action=additem]'); await p.fill('#ename', 'Mug'); await p.click('.modal [data-action=erule]:has-text("Choose each trip")'); await p.click('.modal [data-action=eess]'); await p.click('.modal .primary');
       await usual(1, 3); assert.equal(await val(), '4'); await p.click('[data-action=newtrip]'); await p.fill('#tname', 'Oslo'); await p.click('[data-action=confirmnewtrip]'); assert.equal(await val(), '4');
       await row(p, 'Mug').locator('[data-d="1"]').click(); assert.equal(await val(), '5'); await go('Rome'); assert.equal(await val(), '4');
       await usual(1, 2); assert.equal(await val(), '6'); await go('Oslo'); assert.equal(await val(), '5'); await p.click('[data-action=qtyreset]'); assert.equal(await val(), '6');
+    }],
+    ['adding an item like one already there asks first', async () => {
+      await open({ width: 390, height: 844 }); const like = n => p.evaluate(n => closeMatches(n).map(i => i.name), n), count = () => p.evaluate(() => S.items.length), before = await count();
+      for (const [name, found] of [['passport', 'Passport'], ['T shirt', 'T-shirts'], ['Suncream', 'Sun cream'], ['Toothbrushes', 'Toothbrush'], ['Pasport', 'Passport'], ['Sungalsses', 'Sunglasses'], ['Charger', 'Phone charger,Laptop and charger'], ['Scarf', 'Hat and scarf'], ['Passport (Sam)', 'Passport'], ['Socks for hiking', 'Socks'], ['House key', 'House keys']]) assert.deepEqual((await like(name)).sort(), found.split(',').sort(), name);
+      for (const name of ['Skirt', 'Sleeping pills', 'Toothpicks', 'Beach ball', 'Tent light', 'Hairbrush', 'Books', 'Hand cream', '???', 'Laptop stand']) assert.deepEqual(await like(name), [], name);
+      await tab(p, 'master'); await p.click('[data-action=additem]'); await p.fill('#ename', 'Tshirt'); await p.fill('#enote', 'White'); await p.click('.modal [data-action=eess]'); await p.fill('.modal [name=newcat]', 'Gym'); await p.click('.modal .primary');
+      await p.waitForSelector('.dups:has-text("T-shirts")'); await shot('phone-duplicate'); await fits('duplicate question'); assert.equal(await count(), before);
+      await p.click('[data-action=dupback]'); assert.deepEqual([await p.inputValue('#ename'), await p.inputValue('#enote'), await p.inputValue('.modal [name=newcat]')], ['Tshirt', 'White', 'Gym']); assert.equal(await p.evaluate(() => S.categories.some(c => c.name === 'Gym')), false);
+      await p.click('.modal .primary'); await p.click('[data-action=dupadd]'); assert.equal(await p.locator('.modal').count(), 0); const added = (await items()).find(i => i.name === 'Tshirt'); assert.deepEqual([added.note, added.essential, added.cats], ['White', true, ['Gym']]); assert.equal(await count(), before + 1);
+      await p.click('.mrow:has-text("Tshirt")'); await p.fill('#enote', 'Grey'); await p.click('.modal .primary'); assert.equal(await p.locator('.modal').count(), 0); // editing doesn't ask
+      await p.click('[data-action=additem]'); await p.fill('#ename', 'Kite'); await p.click('.modal .primary'); assert.equal(await count(), before + 2);
+      await settings(p, 'cats'); await p.click('[aria-label="Choose items in Beach"]'); await p.fill('[data-input=cisearch]', 'Towel'); await p.click('[data-action=ciadd]'); await p.waitForSelector('.dups:has-text("Beach towel")');
+      await p.click('[data-action=dupback]'); assert.equal(await p.inputValue('[data-input=cisearch]'), 'Towel'); await p.keyboard.press('Enter'); await p.click('[data-action=dupadd]'); assert.equal(await count(), before + 3); await p.waitForSelector('#cilist'); await p.click('.modal .primary');
+    }],
+    ['keyboard shortcuts on a computer', async () => {
+      await open({ width: 1280, height: 800 }); const key = k => p.keyboard.press(k), at = () => p.evaluate(() => { const a = document.activeElement, g = a.closest('.group'); return [g && [...app.querySelectorAll('.group')].indexOf(g), a.className.split(' ')[0]]; });
+      const ticks = () => p.evaluate(() => [...document.activeElement.querySelectorAll('.tick')].map(t => t.getAttribute('aria-pressed')).join());
+      await p.evaluate(() => { S.trip.cats = S.categories.map(c => c.id); S.trip.states = {}; save(); render(); }); assert.equal(await p.isVisible('.kbd-hint'), true); await shot('desktop-keys');
+      await key('q'); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0); await key('s'); assert.deepEqual(await at(), [0, 'row']);
+      await key('q'); assert.equal(await ticks(), 'true,false'); await key('e'); assert.equal(await ticks(), 'true,true'); await key('b'); await key('p'); assert.equal(await ticks(), 'true,true'); await key('q'); assert.equal(await ticks(), 'false,false');
+      await key('ArrowDown'); await key('s'); assert.deepEqual(await at(), [1, 'row']); await key('w'); assert.deepEqual(await at(), [0, 'row']); await key('w'); assert.deepEqual(await at(), [0, 'row']);
+      await p.locator('.ghead').nth(1).click(); assert.deepEqual(await at(), [1, 'ghead']); await key('ArrowDown'); assert.deepEqual(await at(), [2, 'row']); await key('w'); assert.deepEqual(await at(), [1, 'ghead']); await key('ArrowUp'); assert.deepEqual(await at(), [0, 'row']);
+      const n = await p.locator('.group').count(); for (let i = 0; i < n + 2; i++) { await key('s'); const top = await p.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }); assert(top, 'the item jumped to is on screen'); }
+      assert.equal((await at())[0], n - 1); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('desktop-keys-jump'); await p.fill('.trip-name', ''); await p.focus('.trip-name'); await p.keyboard.type('swqe'); assert.equal(await p.inputValue('.trip-name'), 'swqe'); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0);
+      await p.click('[data-action=newtrip]'); await p.evaluate(() => document.activeElement.blur()); await key('s'); assert.equal((await at())[0], null); await key('Escape'); await tab(p, 'master'); await key('s'); await key('w');
+      await p.setViewportSize({ width: 390, height: 844 }); await tab(p, 'trip'); assert.equal(await p.isVisible('.kbd-hint'), false);
     }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
@@ -108,6 +136,46 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       const server = await serve(5502), c = await browser.newContext(); await route(c); p = await c.newPage(); await p.goto('http://127.0.0.1:5502/packing/'); await p.waitForSelector('[data-action=signin]');
       await p.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100)); });
       server.close(); server.closeAllConnections(); await c.unroute(/gstatic|googleapis\.com\/css/); await c.setOffline(true); await p.reload(); await p.waitForSelector('[data-action=signin]', { timeout: 9000 });
+    }],
+    ['bulk edit: change in place, several at once, undo, delete', async () => {
+      await open({ width: 1280, height: 800 }); const all = await items(), it = name => p.evaluate(n => { const i = S.items.find(x => x.name === n); return i && { ...i, cats: i.cats.map(catName).sort(), rule: ruleOf(i).name }; }, name);
+      const pick = async (...names) => { for (const n of names) await p.click(`[aria-label="Select ${n}"]`); }, names = () => p.locator('[data-input=bname]').evaluateAll(x => x.map(i => i.value));
+      await tab(p, 'master'); await p.click('[data-m=bulk]'); const [a, b, c, d] = await names(); assert.equal((await names()).length, all.length);
+      const first = p.locator('[data-input=bname]').first(); await first.fill('Zebra hat'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.activeElement.value), b); assert.equal((await names())[0], 'Zebra hat');
+      await first.fill(' '); await p.keyboard.press('Enter'); assert.equal(await first.inputValue(), 'Zebra hat'); await first.fill('Nope'); await p.keyboard.press('Escape'); await first.fill(a); await p.keyboard.press('Tab'); assert.deepEqual(await items(), all);
+      const row1 = p.locator('.brow').first(), was = await it(a); await row1.locator('.bopen').click(); const chip = row1.locator('.chip[aria-pressed=false]').first(), cat = (await chip.textContent()).trim(); await chip.click();
+      await row1.locator('[data-action=bess]').click(); await row1.locator('select').selectOption({ label: 'Choose each trip' }); await row1.locator('[data-input=bamount]').fill('4'); await p.keyboard.press('Tab');
+      const now = await it(a); assert(now.cats.includes(cat)); assert.equal(now.essential, !was.essential); assert.equal(now.rule, 'Choose each trip'); assert.equal(now.amount, 4);
+      const mid = await items(); await pick(b); await p.click(`[aria-label="Select ${d}"]`, { modifiers: ['Shift'] }); assert.match(await p.textContent('.bbox'), /3 selected/);
+      await p.fill('[data-input=search]', 'zzz'); assert.match(await p.textContent('.bbox'), /3 not in view/); await p.fill('[data-input=search]', '');
+      await p.click('[data-action=bedit]'); await p.click('.modal .primary'); assert.deepEqual(await items(), mid); // nothing chosen, nothing changed
+      await p.click('[data-action=bedit]'); const cats = p.locator('.modal .chip'), n = await cats.count();
+      for (let i = 0; i < n; i++) if (await cats.nth(i).getAttribute('aria-pressed') !== 'true') await cats.nth(i).click();
+      await p.click('.modal .rules button:has-text("Nights + 1")'); await p.click('.modal .primary');
+      for (const x of [b, c, d]) { const i = await it(x), o = mid.find(y => y.name === x); assert.equal(i.cats.length, n); assert.equal(i.rule, 'Nights + 1'); assert.equal(i.essential, o.essential); assert.equal(i.note, o.note); }
+      await p.click('[data-action=undo]'); assert.deepEqual(await items(), mid);
+      await p.evaluate(n => { st(S.items.find(i => i.name === n).id).packed = true; save(); }, b); const trip = () => p.evaluate(() => JSON.stringify(S.trip.states)), ticks = await trip();
+      await pick(b, c); await p.click('[data-action=bdel]'); await p.click('[data-action=confirmbdel]'); assert.equal((await items()).length, all.length - 2); assert.notEqual(await trip(), ticks);
+      await p.click('[data-action=undo]'); assert.deepEqual(await items(), mid); assert.deepEqual(JSON.parse(await trip()), JSON.parse(ticks));
+      await p.click('[data-action=bselall]'); assert.match(await p.textContent('.bbox'), new RegExp(`${all.length} selected`)); await p.click('[data-action=bclear]'); assert.equal(await p.locator('.bbox').count(), 0);
+      await p.reload(); await p.waitForSelector('.main'); assert.deepEqual(await items(), mid);
+    }],
+    ['master list by category: every heading an item belongs to, folding, and Bulk edit in the same order', async () => {
+      await open({ width: 1280, height: 800 }); await tab(p, 'master'); const heads = sel => p.locator(sel).allTextContents();
+      const want = await p.evaluate(() => ({ all: ['Essentials', ...S.categories.map(c => c.name), ...(hasUncat() ? ['Uncategorised'] : [])], rows: S.items.reduce((n, i) => n + (i.essential ? 1 : 0) + (itemCats(i).length || (i.essential ? 0 : 1)), 0), wallet: itemCats(S.items.find(i => i.name === 'Wallet')).length + 1, first: S.categories[0].name, last: hasUncat() ? 'Uncategorised' : S.categories.at(-1).name, items: S.items.length }));
+      assert.deepEqual(await heads('.mhead h3'), want.all); assert.equal(await p.locator('.mrow').count(), want.rows); assert.equal(await p.locator('.mrow:has-text("Wallet")').count(), want.wallet);
+      const beach = p.locator('.group:has(h3:text-is("Beach"))'); assert.equal(await beach.locator('.tag:text-is("Beach")').count(), 0);
+      await beach.locator('.mhead').click(); assert.equal(await beach.locator('.mrow').count(), 0); await p.reload(); await p.waitForSelector('.main'); await tab(p, 'master'); assert.equal(await beach.locator('.mrow').count(), 0);
+      await p.fill('[data-input=search]', 'towel'); assert.equal(await beach.locator('.mrow').count(), 1); await p.fill('[data-input=search]', ''); await beach.locator('.mhead').click(); assert(await beach.locator('.mrow').count() > 1);
+      await p.selectOption('[data-input=mfilter]', { label: 'Beach' }); assert.deepEqual(await heads('.mhead h3'), ['Beach']); await p.selectOption('[data-input=mfilter]', '');
+      await p.click('[data-m=bulk]'); assert.equal(await p.locator('.brow').count(), want.items);
+      const order = await p.locator('.brow').evaluateAll(rows => rows.map(r => itemById(r.dataset.id)).map(i => itemCats(i).length ? catOrder(itemCats(i)[0]) : i.essential ? -1 : 99)); assert.deepEqual(order, [...order].sort((a, b) => a - b));
+      const last = p.locator('tbody').last(), n = await last.locator('.brow').count(); await last.locator('[data-action=bselgroup]').click(); assert.match(await p.textContent('.bbox'), new RegExp(`^\\s*${n} selected`)); assert.equal(await p.getAttribute('[data-action=bselall]', 'aria-pressed'), 'mixed'); await p.click('[data-action=bclear]');
+      const row1 = last.locator('.brow').first(), id = await row1.getAttribute('data-id'), here = p.locator(`.brow[data-id="${id}"]`), home = () => here.evaluate(r => r.closest('tbody').querySelector('h3').textContent);
+      await here.locator('.bopen').click(); await here.locator(`.chip:has-text("${want.first}")`).click(); assert.equal(await home(), want.last); // stays put until Done
+      await here.locator('.bcats .btn').click(); assert.equal(await home(), want.first); await p.waitForSelector(`.toast:has-text("is now under ${want.first}")`);
+      await here.locator('.bopen').click(); while (await here.locator('.chip[aria-pressed=true]').count()) await here.locator('.chip[aria-pressed=true]').first().click();
+      await here.locator('.bcats .btn').click(); assert.equal(await home(), 'Uncategorised'); await here.locator('[data-action=bess]').click(); assert.equal(await home(), 'Essentials');
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);

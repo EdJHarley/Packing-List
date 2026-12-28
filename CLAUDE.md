@@ -9,6 +9,8 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | --- | --- |
 | Trip page: packing, ticks, adding, switching and deleting trips | `js/trip.js` |
 | Master list page, item editor | `js/master.js` |
+| Bulk edit table on the Master list page | `js/bulk.js` |
+| Asking before adding an item that looks like one already there | `js/duplicates.js` |
 | Excel, CSV and text import, download | `js/import.js` (file format itself: `js/xlsx.js`) |
 | Settings tabs, General tab, reset, sharing, deleting an account | `js/settings.js` |
 | Copying the owner's master list (the template) | `js/template.js`, and the sharing side in `js/sync.js` |
@@ -20,6 +22,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Who can read and write what, size limits | `firestore.rules` |
 | Pop-ups and toasts | `js/dialogs.js` |
 | Colours / shared parts / pages | `css/theme.css` / `css/layout.css` / `css/pages.css` |
+| Sizes and spacing on phones (loaded last, so it wins over the three above) | `css/phone.css` |
 | The font (stored on the site, not fetched from Google) | `fonts/`, loaded by `css/theme.css` |
 
 ## Rules

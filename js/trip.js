@@ -14,7 +14,7 @@ function tripView() {
   const nnItems = allTripItems().filter(it => inTrip(it) && st(it.id).nn).sort(byName);
   const gname = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
   const gstyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
-  return `${tripsBar()}<div class="trip">
+  return `${keysHint()}${tripsBar()}<div class="trip">
     <div class="trip-head"><input class="trip-name" data-input="tripname" data-id="${S.trip.id}" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name"><button class="iconbtn del" data-action="deltrip" title="Delete this trip" aria-label="Delete this trip">${I.bin}</button></div>
   <section class="setup" aria-label="Trip setup">
       <div class="nights"><span class="label" id="nights-l">Nights</span>
@@ -49,9 +49,13 @@ function tripView() {
   ${nnItems.length ? `<details class="nnsec" data-toggle="nn" ${ui.nnOpen ? 'open' : ''}><summary>${I.chev}<span>Not needed for this trip (${nnItems.length})</span></summary>
     <div class="sheet">${nnItems.map(it => `<div class="nnrow"><span>${esc(it.name)}</span><button class="btn small" data-action="restore" data-id="${it.id}">Bring back</button></div>`).join('')}</div>
   </details>` : ''}
-  <div class="trip-actions">
-    <span class="kbd-hint">Keys: <kbd>↑</kbd><kbd>↓</kbd> move, <kbd>B</kbd> on bed, <kbd>P</kbd> packed, <kbd>+</kbd><kbd>−</kbd> quantity, <kbd>N</kbd> not needed</span>
-  </div></div></div>`;
+  </div></div>`;
+}
+
+/* Computers only: the keyboard shortcuts, handled at the end of this file */
+function keysHint() {
+  const keys = [[['Q'], 'on bed'], [['E'], 'packed'], [['W'], 'previous category'], [['S'], 'next category'], [['↑', '↓'], 'move'], [['+', '−'], 'quantity'], [['N'], 'not needed']];
+  return `<p class="kbd-hint" aria-label="Keyboard shortcuts">${keys.map(([k, does]) => `<span>${k.map(x => `<kbd>${x}</kbd>`).join('')} ${does}</span>`).join('')}</p>`;
 }
 
 /* Phones only: the chosen categories in one line, which opens and closes the choices */
@@ -219,20 +223,35 @@ Object.assign(onInput, {
 
 document.addEventListener('toggle', e => { if (e.target.dataset?.toggle === 'nn') ui.nnOpen = e.target.open; }, true);
 
-/* keyboard: rows on the trip page, and Escape for dialogs */
+/* keyboard: shortcuts on the trip page (listed by keysHint), and Escape for dialogs */
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
-  const row = document.activeElement?.closest?.('.row');
-  if (!row || e.ctrlKey || e.metaKey || e.altKey || modalRoot.innerHTML || e.target.matches('input,textarea,select')) return;
-  const rows = [...app.querySelectorAll('.list .row')]; const i = rows.indexOf(row); const id = row.dataset.id;
+  if (e.ctrlKey || e.metaKey || e.altKey || modalRoot.innerHTML || e.target.matches('input,textarea,select') || !document.getElementById('triplist')) return;
   const k = e.key.toLowerCase();
-  if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); const n = rows[i + (k === 'arrowdown' ? 1 : -1)]; if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); ui.focusId = n.dataset.id; } }
-  else if (k === 'b') setTick(id, 'bed');
-  else if (k === 'p') setTick(id, 'packed');
+  if (k === 's' || k === 'w') { jumpCategory(k === 's' ? 1 : -1); return; }
+  const row = document.activeElement?.closest('.row'), id = row?.dataset.id;
+  if (k === 'arrowdown' || k === 'arrowup') {
+    const from = row || document.activeElement?.closest('.ghead'); if (!from) return;
+    e.preventDefault(); const stops = [...app.querySelectorAll('.list .row, .list .ghead')].filter(x => x === from || x.matches('.row'));
+    const n = stops[stops.indexOf(from) + (k === 'arrowdown' ? 1 : -1)];
+    if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); ui.focusId = n.dataset.id; }
+  }
+  else if (!row) return;
+  else if (k === 'q') setTick(id, 'bed');
+  else if (k === 'e') setTick(id, 'packed');
   else if (k === 'n') markNN(id);
   else if (k === '+' || k === '=') changeQty(id, 1);
   else if (k === '-') changeQty(id, -1);
 });
+
+/* Goes to the first item of the next or previous category, or to its heading if it's folded. Starts at the top when nothing is selected. */
+function jumpCategory(d) {
+  const groups = [...app.querySelectorAll('#triplist .group')], i = groups.indexOf(document.activeElement?.closest('.group'));
+  const g = groups[i < 0 ? 0 : i + d]; if (!g) return;
+  const to = g.querySelector('.row') || g.querySelector('.ghead');
+  to.focus({ preventScroll: true }); ui.focusId = to.dataset.id || null;
+  const { top, bottom } = g.getBoundingClientRect(); if (top < 0 || bottom > innerHeight) g.scrollIntoView({ block: 'start' });
+}
 
 /* swipe left on a row (touch screens) to mark it not needed */
 let sw = null;
