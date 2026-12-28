@@ -1,5 +1,6 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), { serve, route, launch, run, row, tab, settings } = require('./lib');
 (async () => {
+  const listed = (p, rows) => p.locator(rows).evaluateAll(x => new Set(x.map(r => r.dataset.id)).size); // an item is listed under each of its categories
   const server = await serve(5501), browser = await launch(), errors = []; let A, B, F, F2, N, O, G, G2;
   const device = async (email, viewport = { width: 390, height: 844 }) => {
     const c = await browser.newContext({ viewport, serviceWorkers: 'block' }); await route(c, true);
@@ -46,23 +47,23 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       await edit(A, async () => { await A.click('.modal [data-action=erule]:has-text("Choose each trip")'); await step(1); await step(1); await A.fill('.modal [name=newcat]', 'Popup'); await A.keyboard.press('Enter'); });
       await tab(B, 'master'); await B.waitForSelector('.mrow:has-text("Popup"):has-text("Choose each trip: 3")');
       await edit(A, async () => { await step(-1); await step(-1); }); await B.waitForFunction(() => !S.items.some(it => 'amount' in it));
-      assert.equal(await B.locator('.mrow:has-text("Popup"):has-text("Choose each trip")').count(), 1);
+      assert.equal(await listed(B, '.mrow:has-text("Popup"):has-text("Choose each trip")'), 1);
     }],
     ['another person gets their own empty list', async () => { F = await device('Pal@example.com'); await F.waitForSelector('text=Your master list is empty'); }],
     ["their list syncs across their devices only", async () => {
       await importText(F, 'Snorkel\nFlippers'); F2 = await device('Pal@example.com'); await tab(F2, 'master'); await F2.waitForSelector('.mrow:has-text("Snorkel")');
-      await tab(B, 'master'); assert.equal(await B.locator('.mrow').count(), 6); assert.equal(await B.locator('.mrow:has-text("Snorkel")').count(), 0); assert.equal(await F.locator('.mrow').count(), 2);
+      await tab(B, 'master'); assert.equal(await listed(B, '.mrow'), 6); assert.equal(await listed(B, '.mrow:has-text("Snorkel")'), 0); assert.equal(await listed(F, '.mrow'), 2);
     }],
     ["reset clears one person's list on all their devices, and Undo brings it back", async () => {
       const reset = async () => { await settings(F, 'general'); await F.click('[data-action=reset]'); await F.click('[data-action=confirmreset]'); };
       await reset(); await F2.waitForSelector('text=Nothing here yet'); await F.click('[data-action=undo]'); await F2.waitForSelector('.mrow:has-text("Snorkel")');
-      await reset(); await F2.waitForSelector('text=Nothing here yet'); assert.equal(await B.locator('.mrow').count(), 6);
+      await reset(); await F2.waitForSelector('text=Nothing here yet'); assert.equal(await listed(B, '.mrow'), 6);
     }],
     ['deleting an account removes the record, signs out every device and leaves others alone', async () => {
       await settings(F, 'general'); await F.click('[data-action=deleteaccount]'); await F.click('[data-action=confirmdeleteaccount]');
       for (const p of [F, F2]) await p.waitForSelector('[data-action=signin]');
       const { documents } = await (await fetch('http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents/users', { headers: { authorization: 'Bearer owner' } })).json();
-      assert.equal(documents.length, 1); assert.equal(await B.locator('.mrow').count(), 6);
+      assert.equal(documents.length, 1); assert.equal(await listed(B, '.mrow'), 6);
       await F.click('[data-action=signin]'); await F.waitForSelector('text=Your master list is empty');
     }],
     ['a new trip opens on the other device', async () => {
@@ -119,12 +120,12 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       await N.click('[data-m=import]'); assert.equal(await N.locator('[data-action=copytemplate]').count(), 0);
       await settings(N, 'general'); await N.waitForSelector('text=Everything is synced.'); await N.click('[data-action=reset]'); await N.click('[data-action=confirmreset]'); await tab(N, 'master'); await N.waitForSelector('text=Nothing here yet');
       await N.waitForTimeout(800); await N.reload(); await tab(N, 'master'); await N.waitForSelector('text=Nothing here yet'); await N.waitForTimeout(800); assert.equal(await N.locator('[data-action=copytemplate]').count(), 0);
-      await tab(A, 'master'); assert.equal(await A.locator('.mrow').count(), 7); await A.click('[data-action=additem]'); await A.fill('#ename', 'Too late'); await A.click('.modal .primary'); await templateHas('Too late'); assert.equal(await N.locator('.mrow').count(), 0);
+      await tab(A, 'master'); assert.equal(await listed(A, '.mrow'), 7); await A.click('[data-action=additem]'); await A.fill('#ename', 'Too late'); await A.click('.modal .primary'); await templateHas('Too late'); assert.equal(await listed(N, '.mrow'), 0);
     }],
     ['someone with a list keeps everything they have', async () => {
       await importText(F, 'Pool:\nJumper\nGoggles'); const mine = () => F.evaluate(() => S.items.filter(i => ['Jumper', 'Goggles'].includes(i.name)).map(({ at, ...i }) => i)) /* at is stamped by the first save */, before = await mine();
       assert.equal(before.length, 2); await settings(F, 'general'); await F.waitForSelector('text=Everything is synced.'); await F.reload(); await tab(F, 'master'); await F.click('[data-m=import]'); await F.click('[data-action=copytemplate]'); await F.waitForSelector('.mrow:has-text("Too late")');
-      assert.deepEqual(await mine(), before); assert.equal(await F.locator('.mrow').count(), 9);
+      assert.deepEqual(await mine(), before); assert.equal(await listed(F, '.mrow'), 9);
     }],
     ['opening the site leaves an existing record exactly as it was', async () => {
       // An account whose record was saved by an earlier version, plus a field this version doesn't know

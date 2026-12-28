@@ -1,4 +1,5 @@
-/* Master list > Bulk edit: every item in one table. Names, categories, essentials and quantities change in place and save
+/* Master list > Bulk edit: every item in one table, sorted by category. An item in several categories is listed once,
+   under the first of them in the order set in Settings; one that is only essential is under Essentials. Names, categories, essentials and quantities change in place and save
    as you go; ticked items can be changed or deleted together. The search and filter above the table are in master.js.
    ui.bsel: ids of the ticked items; ui.bopen: the item whose categories are open; ui.bedit: what is chosen in the pop-up so far */
 'use strict';
@@ -8,13 +9,17 @@ const itemById = id => S.items.find(i => i.id === id);
 const picked = () => S.items.filter(it => ui.bsel.includes(it.id));
 
 function bulkView() {
-  const list = masterItems(ui.bopen);
+  const list = masterItems(ui.bopen), chosen = items => tri(items.filter(it => ui.bsel.includes(it.id)).length, items.length);
   if (!list.length) return masterList() + `<div id="bbar" class="bbar">${bulkBar()}</div>`;
   return `<p class="help">Change anything in the table and it saves straight away. Tick items to change several at once.</p>
-    <div class="sheet"><table class="bulk"><thead><tr><th class="bsel"><button class="bcheck" data-action="bselall" aria-pressed="false"><span class="box">${I.check}</span><span class="alltext">Select all</span></button></th>
+    <div class="sheet"><table class="bulk"><thead><tr><th class="bsel"><button class="bcheck" data-action="bselall" aria-pressed="${chosen(list)}"><span class="box">${I.check}</span><span class="alltext">Select all</span></button></th>
       <th>Item</th><th>Categories</th><th>Essential</th><th>How many</th><th><span class="sr">More</span></th></tr></thead>
-    <tbody>${list.map(bulkRow).join('')}</tbody></table></div><div id="bbar" class="bbar">${bulkBar()}</div>`;
+    ${groupItems(list, it => [bulkGroup(it)]).map(([k, items]) => `<tbody data-g="${k}"><tr class="bgroup" style="${groupStyle(k)}"><td colspan="6"><div>
+      <button class="bcheck" data-action="bselgroup" data-g="${k}" aria-pressed="${chosen(items)}" aria-label="Select everything under ${esc(groupName(k))}"><span class="box">${I.check}</span></button>
+      <span class="dot"></span><h3>${esc(groupName(k))}</h3><span class="gc num">${items.length}</span></div></td></tr>${items.map(bulkRow).join('')}</tbody>`).join('')}</table></div><div id="bbar" class="bbar">${bulkBar()}</div>`;
 }
+
+const bulkGroup = it => ui.mfilter || itemCats(it)[0] || (it.essential ? '_ess' : '_none');
 
 function bulkRow(it) {
   const name = esc(it.name), cats = itemCats(it), open = ui.bopen === it.id, rule = ruleOf(it), on = ui.bsel.includes(it.id);
@@ -43,16 +48,33 @@ function redrawRow(id, focus) {
   const f = focus && app.querySelector(`.brow[data-id="${id}"] ${focus}`); if (f) f.focus({ preventScroll: true });
 }
 
+/* Moves an item to its new place once its group has changed. The row `anchor` stays where it is on the screen. */
+function settle(id, anchor, focus) {
+  const row = app.querySelector(`.brow[data-id="${id}"]`), it = itemById(id);
+  if (!row || !it || ui.bopen === id || row.closest('tbody').dataset.g === bulkGroup(it)) return;
+  const find = () => app.querySelector(`.brow[data-id="${anchor}"]`), top = () => find()?.getBoundingClientRect().top ?? 0, was = top();
+  document.getElementById('mlist').innerHTML = bulkView();
+  window.scrollBy({ top: top() - was, behavior: 'instant' });
+  find()?.querySelector(focus)?.focus({ preventScroll: true });
+  toast(`${it.name} is now under ${groupName(bulkGroup(it))}`);
+}
+/* The row after this one, or the one before if it is the last */
+function besideRow(id) {
+  const ids = [...app.querySelectorAll('.brow')].map(r => r.dataset.id), i = ids.indexOf(id);
+  return ids[i + 1] || ids[i - 1];
+}
+
 function drawPicked() {
   app.querySelectorAll('.brow').forEach(r => { const on = ui.bsel.includes(r.dataset.id); r.classList.toggle('on', on); r.querySelector('.bsel button').setAttribute('aria-pressed', on); });
   markAll(); document.getElementById('bbar').innerHTML = bulkBar();
 }
 
-/* The box at the top of the table: ticked, empty, or part ticked */
+/* The boxes at the top of the table and of each category: ticked, empty, or part ticked */
 function markAll() {
   const all = app.querySelector('[data-action="bselall"]'); if (!all) return;
-  const rows = [...app.querySelectorAll('.brow')];
-  all.setAttribute('aria-pressed', tri(rows.filter(r => ui.bsel.includes(r.dataset.id)).length, rows.length));
+  const mark = (box, rows) => box.setAttribute('aria-pressed', tri(rows.filter(r => ui.bsel.includes(r.dataset.id)).length, rows.length));
+  mark(all, [...app.querySelectorAll('.brow')]);
+  app.querySelectorAll('[data-action="bselgroup"]').forEach(b => mark(b, [...b.closest('tbody').querySelectorAll('.brow')]));
 }
 const tri = (n, all) => !n ? 'false' : n === all ? 'true' : 'mixed';
 
@@ -123,18 +145,20 @@ Object.assign(onClick, {
     ui.bsel = on ? [...new Set([...ui.bsel, ...span])] : ui.bsel.filter(x => !span.includes(x));
     ui.blast = id; drawPicked();
   },
-  bselall(t) {
-    const ids = [...app.querySelectorAll('.brow')].map(r => r.dataset.id), all = t.getAttribute('aria-pressed') === 'true';
+  bselgroup(t) { onClick.bselall(t, null, '', t.closest('tbody')); },
+  bselall(t, id, a, within = app) {
+    const ids = [...within.querySelectorAll('.brow')].map(r => r.dataset.id), all = t.getAttribute('aria-pressed') === 'true';
     ui.bsel = all ? ui.bsel.filter(x => !ids.includes(x)) : [...new Set([...ui.bsel, ...ids])]; drawPicked();
   },
   bclear() { ui.bsel = []; drawPicked(); },
   bcats(t, id) {
-    const was = ui.bopen; ui.bopen = was === id ? null : id;
+    const was = ui.bopen, closing = was === id, next = closing ? besideRow(id) : id; ui.bopen = closing ? null : id;
     if (was && was !== id) redrawRow(was);
     redrawRow(id, ui.bopen ? '.chip, .bcats .btn' : '.bopen');
+    if (was) settle(was, next, closing ? '.bopen' : '.chip, .bcats .btn');
   },
   bcat(t, id) { const it = itemById(id); if (!it) return; it.cats = toggleIn(it.cats, t.dataset.cat); save(); t.setAttribute('aria-pressed', it.cats.includes(t.dataset.cat)); },
-  bess(t, id) { const it = itemById(id); if (!it) return; it.essential = !it.essential; save(); t.setAttribute('aria-pressed', it.essential); },
+  bess(t, id) { const it = itemById(id); if (!it) return; it.essential = !it.essential; save(); t.setAttribute('aria-pressed', it.essential); settle(id, besideRow(id), '.bess button'); },
   bedit() { ui.bedit = { cats: {} }; openModal(bulkModal()); },
   bflip(t) { bulkFlip(t.dataset.cat); setModal(bulkModal()); modalRoot.querySelector(`[data-action="bflip"][data-cat="${t.dataset.cat}"]`).focus(); },
   bsetrule(t, id) { ui.bedit.rule = ui.bedit.rule === id ? undefined : id; setModal(bulkModal()); modalRoot.querySelector(`[data-action="bsetrule"][data-id="${id}"]`).focus(); },

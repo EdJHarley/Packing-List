@@ -22,9 +22,11 @@ function masterView() {
   return `<div class="page-head"><h1>Master list</h1>${ui.mtab !== 'import' ? '<button class="btn primary" data-action="additem">Add item</button>' : ''}</div>${seg}${body}`;
 }
 
-function itemTags(it) {
-  return (it.essential ? '<span class="tag ess">Essential</span>' : '')
-    + (itemCats(it).length ? itemCats(it).map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') : it.essential ? '' : '<span class="tag">Uncategorised</span>');
+/* `under`: the group it is listed in, which needs no tag */
+function itemTags(it, under) {
+  const cats = itemCats(it).filter(c => c !== under);
+  return (it.essential && under !== '_ess' ? '<span class="tag ess">Essential</span>' : '')
+    + (cats.length ? cats.map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('')  : it.essential || under ? '' : '<span class="tag">Uncategorised</span>');
 }
 
 const masterBody = () => ui.mtab === 'bulk' ? bulkView() : masterList(); // bulkView is in bulk.js
@@ -40,10 +42,30 @@ function masterList() {
   const list = masterItems();
   if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button>${templateOffer()}</div>`;
   if (!list.length) return `<div class="empty"><p>No items match.</p></div>`;
-  return `<div class="sheet">${list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
-    <span class="mwhat"><span class="mname">${esc(it.name)}</span><span class="tags">${itemTags(it)}</span></span>
+  const groups = groupItems(list, it => ui.mfilter ? [ui.mfilter] : [...(it.essential ? ['_ess'] : []), ...itemCats(it)]);
+  return groups.map(([k, items]) => {
+    const shut = !!mfold[k] && !ui.search.trim() && !ui.mfilter; // a search or filter always shows what it finds
+    return `<section class="group sheet" aria-label="${esc(groupName(k))}"><button class="ghead mhead" style="${groupStyle(k)}" data-action="mfold" data-g="${k}" aria-expanded="${!shut}">
+      <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(groupName(k))}</h3><span class="gc num">${items.length}</span></span></span></button>${shut ? '' : items.map(it => masterRow(it, k)).join('')}</section>`;
+  }).join('');
+}
+
+/* Items split by category, in the order set in Settings: [[group, items], ...]. keysOf gives the groups an item belongs in. */
+function groupItems(list, keysOf) {
+  const groups = {};
+  list.forEach(it => { const keys = keysOf(it); (keys.length ? keys : ['_none']).forEach(k => (groups[k] ||= []).push(it)); });
+  return ['_ess', ...S.categories.map(c => c.id), '_none'].filter(k => groups[k]).map(k => [k, groups[k]]);
+}
+const groupName = k => k === '_ess' ? 'Essentials' : catName(k);
+const groupStyle = k => k === '_ess' ? '--cc:var(--green)' : cc(k);
+const MFOLD_KEY = LOOK_KEY + '-master';
+const mfold = read(MFOLD_KEY) || {}; // groups folded on the Items tab, separately on each device
+
+function masterRow(it, k) {
+  return `<button class="mrow" data-action="edititem" data-id="${it.id}">
+    <span class="mwhat"><span class="mname">${esc(it.name)}</span><span class="tags">${itemTags(it, k)}</span></span>
     <span class="mrule">${ruleOf(it).kind !== 'none' ? esc(ruleText(it)) : ''}</span>
-    <span class="chev">${I.chev}</span></button>`).join('')}</div>`;
+    <span class="chev">${I.chev}</span></button>`;
 }
 
 function editModal() {
@@ -97,6 +119,7 @@ function addItemCat() {
 
 Object.assign(onClick, {
   mtab(t) { ui.mtab = t.dataset.m; ui.tab = 'master'; render(); refocus(t); },
+  mfold(t) { const g = t.dataset.g; mfold[g] = !mfold[g]; write(MFOLD_KEY, mfold); document.getElementById('mlist').innerHTML = masterBody(); app.querySelector(`.mhead[data-g="${g}"]`).focus({ preventScroll: true }); },
   additem() { ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: ui.mfilter === '_ess', cats: ui.mfilter && !ui.mfilter.startsWith('_') ? [ui.mfilter] : [] }; openModal(editModal()); },
   edititem(t, id) { const it = S.items.find(i => i.id === id); ui.edit = { ...it, cats: [...it.cats] }; openModal(editModal()); },
   ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },

@@ -160,6 +160,23 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.click('[data-action=bselall]'); assert.match(await p.textContent('.bbox'), new RegExp(`${all.length} selected`)); await p.click('[data-action=bclear]'); assert.equal(await p.locator('.bbox').count(), 0);
       await p.reload(); await p.waitForSelector('.main'); assert.deepEqual(await items(), mid);
     }],
+    ['master list by category: every heading an item belongs to, folding, and Bulk edit in the same order', async () => {
+      await open({ width: 1280, height: 800 }); await tab(p, 'master'); const heads = sel => p.locator(sel).allTextContents();
+      const want = await p.evaluate(() => ({ all: ['Essentials', ...S.categories.map(c => c.name), ...(hasUncat() ? ['Uncategorised'] : [])], rows: S.items.reduce((n, i) => n + (i.essential ? 1 : 0) + (itemCats(i).length || (i.essential ? 0 : 1)), 0), wallet: itemCats(S.items.find(i => i.name === 'Wallet')).length + 1, first: S.categories[0].name, last: hasUncat() ? 'Uncategorised' : S.categories.at(-1).name, items: S.items.length }));
+      assert.deepEqual(await heads('.mhead h3'), want.all); assert.equal(await p.locator('.mrow').count(), want.rows); assert.equal(await p.locator('.mrow:has-text("Wallet")').count(), want.wallet);
+      const beach = p.locator('.group:has(h3:text-is("Beach"))'); assert.equal(await beach.locator('.tag:text-is("Beach")').count(), 0);
+      await beach.locator('.mhead').click(); assert.equal(await beach.locator('.mrow').count(), 0); await p.reload(); await p.waitForSelector('.main'); await tab(p, 'master'); assert.equal(await beach.locator('.mrow').count(), 0);
+      await p.fill('[data-input=search]', 'towel'); assert.equal(await beach.locator('.mrow').count(), 1); await p.fill('[data-input=search]', ''); await beach.locator('.mhead').click(); assert(await beach.locator('.mrow').count() > 1);
+      await p.selectOption('[data-input=mfilter]', { label: 'Beach' }); assert.deepEqual(await heads('.mhead h3'), ['Beach']); await p.selectOption('[data-input=mfilter]', '');
+      await p.click('[data-m=bulk]'); assert.equal(await p.locator('.brow').count(), want.items);
+      const order = await p.locator('.brow').evaluateAll(rows => rows.map(r => itemById(r.dataset.id)).map(i => itemCats(i).length ? catOrder(itemCats(i)[0]) : i.essential ? -1 : 99)); assert.deepEqual(order, [...order].sort((a, b) => a - b));
+      const last = p.locator('tbody').last(), n = await last.locator('.brow').count(); await last.locator('[data-action=bselgroup]').click(); assert.match(await p.textContent('.bbox'), new RegExp(`^\\s*${n} selected`)); assert.equal(await p.getAttribute('[data-action=bselall]', 'aria-pressed'), 'mixed'); await p.click('[data-action=bclear]');
+      const row1 = last.locator('.brow').first(), id = await row1.getAttribute('data-id'), here = p.locator(`.brow[data-id="${id}"]`), home = () => here.evaluate(r => r.closest('tbody').querySelector('h3').textContent);
+      await here.locator('.bopen').click(); await here.locator(`.chip:has-text("${want.first}")`).click(); assert.equal(await home(), want.last); // stays put until Done
+      await here.locator('.bcats .btn').click(); assert.equal(await home(), want.first); await p.waitForSelector(`.toast:has-text("is now under ${want.first}")`);
+      await here.locator('.bopen').click(); while (await here.locator('.chip[aria-pressed=true]').count()) await here.locator('.chip[aria-pressed=true]').first().click();
+      await here.locator('.bcats .btn').click(); assert.equal(await home(), 'Uncategorised'); await here.locator('[data-action=bess]').click(); assert.equal(await home(), 'Essentials');
+    }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);
   await browser.close();

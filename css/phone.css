@@ -82,6 +82,10 @@
   .brow .input{padding-block:6px}
   .bopen{min-height:36px;padding-block:3px;font-size:14px}
   .bopen .tag{padding-block:2px}
+  .bgroup div{padding-block:0}
+  .bgroup h3{font-size:16px}
+  .bgroup .gc{font-size:13px}
+  .bgroup .bcheck{min-height:40px}
   .bcheck{font-size:14px}
   .bcheck .box{width:24px;height:24px}
   .bbar{bottom:calc(58px + env(safe-area-inset-bottom))}
