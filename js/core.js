@@ -25,6 +25,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const squash = t => String(t).toLowerCase().replace(/\s+/g, '');
 const isEss = c => /^essentials?$/i.test(c.trim());
 const byName = (a, b) => a.name.localeCompare(b.name);
+const matches = (it, q) => !q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q); // q in small letters
 const toggleIn = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
@@ -37,7 +38,7 @@ const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
 const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '', template: '' }; // template: see onTemplate in sync.js
 
-const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null, check: null, restore: null };
+const ui = { tab: 'trip', tripSearch: '', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null, check: null, restore: null };
 
 /* Everything the master list is made of, for Undo */
 const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip, others: S.others });
@@ -106,7 +107,35 @@ function render() {
     <main class="main" id="main">${bannerView()}${ui.tab === 'trip' ? tripView() : ui.tab === 'left' ? leftView() : ui.tab === 'master' ? masterView() : settingsView()}</main>
     <nav class="tabbar" aria-label="Tabs">${navButtons()}</nav>
   </div>`;
-  if (ui.focusId) { const r = app.querySelector(`.row[data-id="${ui.focusId}"]`); if (r) r.focus({ preventScroll: true }); }
+  if (ui.focusId && !modalRoot.innerHTML) { const r = app.querySelector(`.row[data-id="${ui.focusId}"]`); if (r) r.focus({ preventScroll: true }); }
+}
+
+/* ---------- leaving the list ---------- */
+const rowOf = id => app.querySelector(`.list .row[data-id="${id}"]`);
+const LEAVE_MS = 380;
+let leaveTimer;
+
+/* Fades out rows or whole groups and closes the gap, then draws the page. Call it in place of render(), after save(). */
+function leave(els) {
+  if (!els.length || matchMedia('(prefers-reduced-motion: reduce)').matches) { render(); return; }
+  els.forEach(el => {
+    const h = `${el.offsetHeight}px`, css = getComputedStyle(el), next = !el.previousElementSibling && el.matches('.group') && el.nextElementSibling;
+    el.classList.add('leaving');
+    el.animate([
+      { height: h, opacity: 1, paddingBlock: css.paddingBlock, marginTop: css.marginTop, marginBottom: '0px' },
+      { height: h, opacity: 0, paddingBlock: css.paddingBlock, marginTop: css.marginTop, marginBottom: '0px', offset: .5 },
+      { height: '0px', opacity: 0, paddingBlock: '0px', marginTop: '0px', marginBottom: next ? `-${getComputedStyle(next).marginTop}` : '0px' },
+    ], { duration: LEAVE_MS - 20, easing: 'ease', fill: 'forwards' });
+  });
+  if (ui.focusId) rowOf(ui.focusId)?.focus({ preventScroll: true });
+  clearTimeout(leaveTimer); leaveTimer = setTimeout(refresh, LEAVE_MS); // starts again for each one, so none is cut short
+}
+
+/* A group goes with its last row */
+function leaveRows(ids) {
+  const rows = ids.map(rowOf).filter(Boolean); rows.forEach(r => r.classList.add('leaving'));
+  const emptied = [...new Set(rows.map(r => r.closest('.group')))].filter(g => !g.querySelector('.row:not(.leaving)'));
+  leave([...rows.filter(r => !emptied.includes(r.closest('.group'))), ...emptied]);
 }
 
 function navButtons() {
@@ -136,7 +165,7 @@ function refresh() {
 }
 
 Object.assign(onClick, {
-  tab(t) { ui.tab = t.dataset.tab; if (!ui.preview) ui.mtab = 'items'; ui.focusId = null; render(); window.scrollTo(0, 0); },
+  tab(t) { ui.tab = t.dataset.tab; if (!ui.preview) ui.mtab = 'items'; ui.focusId = null; ui.tripSearch = ''; render(); window.scrollTo(0, 0); },
 });
 
 /* Drawing the page again replaces every button, so this puts the keyboard back on the one that was pressed */
@@ -164,5 +193,7 @@ const I = {
   down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   bin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  cross:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19 4 20zM14 6.5l3.5 3.5"/></svg>',
   chev:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
 };

@@ -30,10 +30,11 @@ function tidySetup({ cats, items, extras }, nights) {
 
 const setupOf = t => tidySetup({ cats: t.cats, items: t.states, extras: t.extras.filter(e => !t.states[e.id]?.nn).map(e => ({ name: e.name, qty: t.states[e.id]?.qty })) }, t.nights);
 
-/* Nights don't count: they differ on most trips */
-function differs(t, tpl) {
-  const text = s => JSON.stringify([s.cats, s.items, s.extras.map(e => `${e.name}\n${e.qty || 1}`).sort()]);
-  return text(setupOf(t)) !== text(tidySetup(tpl, t.nights));
+/* How many items were added to this trip, and how many removed, since the template. Quantities and nights don't count. */
+function itemChanges(t, tpl) {
+  const names = ({ cats, items, extras }) => new Set([...S.items.filter(it => inTrip(it, { cats, states: items }) && !items[it.id]?.nn).map(it => it.id), ...extras.map(e => `x ${e.name.trim().toLowerCase()}`)]);
+  const now = names(setupOf(t)), was = names(tidySetup(tpl, t.nights)), missing = (a, b) => [...a].filter(x => !b.has(x)).length;
+  return { added: missing(now, was), removed: missing(was, now) };
 }
 
 function tripFromTemplate(tpl, { name, nights, cats }) {
@@ -46,8 +47,9 @@ function tripFromTemplate(tpl, { name, nights, cats }) {
 
 /* ---------- on the Trip page ---------- */
 function templateLine() {
-  const tpl = templateById(S.trip.from), changed = tpl && differs(S.trip, tpl);
-  return `<div class="tplline">${tpl ? `<span>From <b>${esc(tpl.name)}</b>${changed ? ', changed since' : ''}</span>` : ''}<button class="btn quiet small" data-action="savetpl">${tpl ? changed ? 'Save changes' : 'Save as new' : 'Save as trip template'}</button></div>`;
+  const tpl = templateById(S.trip.from), { added, removed } = tpl ? itemChanges(S.trip, tpl) : {};
+  const since = [added && `${plural(added, 'item')} added`, removed && `${added ? removed : plural(removed, 'item')} removed`].filter(Boolean).join(', ');
+  return `<div class="tplline">${tpl ? `<span>From <b>${esc(tpl.name)}</b>${since ? `: ${since}` : ''}</span>` : ''}${since ? `<button class="btn quiet small go" data-action="updatetpl" data-id="${tpl.id}">Update trip template</button>` : ''}<button class="btn quiet small" data-action="savetpl">${tpl ? 'Save as new' : 'Save as trip template'}</button></div>`;
 }
 
 function saveTemplateModal() {

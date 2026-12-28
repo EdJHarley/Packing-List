@@ -34,6 +34,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 - An item with no category is Uncategorised and on every trip, like an essential, so it can't be missed. Trips have no dates and no finished state: the owner deletes them.
 - Two kinds of template: a "trip template" is someone's own saved trip setup; "the template" is the owner's master list that others can copy. Always say "trip template" on the site for the first.
 - Put text into HTML with `esc()`. After changing `S`, call `save()` then `render()`.
+- When rows leave a list, call `leave()` or `leaveRows()` (`js/core.js`) in place of `render()`, so they fade out. Position things at the top of the screen from `var(--top)`, not the safe area: iPhone apps blur the first few pixels (`.topband` in `css/layout.css`).
 - There can be several trips: `S.trip` is the open one, `S.others` the rest, `trips()` all of them. Deleting an item or category must clear it from all of them. Trip templates can go on naming it: `tidySetup` skips what's gone.
 - A new field on items, categories, rules or a trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists. Add it to `SHAPE` in `js/backup.js` too, or backups stop working; `npm run ui` checks that.
 - Updating the site must never change lists people have already saved. Never rename, remove or reuse a stored field, never add code that rewrites records when the site opens, and never edit `tests/saved/` to make a check pass.

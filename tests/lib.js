@@ -28,7 +28,9 @@ const launch = () => chromium.launch(process.env.CHROMIUM ? { executablePath: pr
 
 /* Runs named checks in order and stops at the first failure, printing what was on screen */
 async function run(checks, pages) {
+  const only = process.env.ONLY && new RegExp(process.env.ONLY); // to run again just what failed; some checks carry on from the one before
   for (const [name, check] of checks) {
+    if (only && !only.test(name)) continue;
     try { await check(); console.log('ok  ', name); }
     catch (err) {
       console.log('FAIL', name, '\n', err.message);

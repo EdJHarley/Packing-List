@@ -3,7 +3,7 @@ Automated checks, for Claude. The site doesn't use this folder.
 Run `npm install` here once, then `npm test` (needs Java 21 and Chromium; set `CHROMIUM` to its path if Playwright can't find one). It uses Firebase's local emulators, never the real project.
 
 - `stored.js`: lists that people have already saved still open complete, and an edit touches nothing else. Takes a second: `npm run stored`. Run it for every release
-- `ui.js`: the preview, Excel import and export, Settings, screen sizes, opening offline. Fast, no emulator: `npm run ui`
+- `ui.js`: the preview, Excel import and export, Settings, screen sizes, opening offline. No emulator: `npm run ui`. `ONLY='search|item pop-up on' npm run ui` runs just the checks whose names match
 - `sync.js`: several people, each on several devices
 - `rules.js`: who can read and write what
 
