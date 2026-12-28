@@ -101,6 +101,9 @@ textarea.input{min-height:180px;resize:vertical;font-family:ui-monospace,Consola
 .modal .actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--surface);margin:0 -20px;padding:14px 20px calc(18px + env(safe-area-inset-bottom));z-index:1}
 @media (min-width:640px){.modal .actions{margin:0 -26px;padding:16px 26px 22px}}
 .modal .actions .left{margin-right:auto}
+/* While a phone's keyboard is open: iPhones still ask for the gap at the bottom of the screen, which is behind the keyboard */
+.typing .modal .actions{padding-block:8px}
+.typing{box-shadow:0 0 0 100vmax rgba(18,26,32,.46)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:var(--radius);padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;z-index:60;font-size:15px;box-shadow:0 6px 24px rgba(18,26,32,.22);width:max-content;max-width:calc(100% - 32px)}
 /* Above an open pop-up, so it doesn't cover the buttons at the bottom of it */
 #modal-root:not(:empty) ~ #toast-root .toast{top:calc(16px + var(--top));bottom:auto}
