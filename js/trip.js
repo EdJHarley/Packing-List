@@ -2,7 +2,7 @@
 'use strict';
 
 function tripView() {
-  if (!S.items.length && !S.trip.extras.length && !S.others.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button></div>`;
+  if (!S.items.length && !S.trip.extras.length && !S.others.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button>${templateOffer()}</div>`;
   const items = shownItems();
   const packed = items.filter(it => st(it.id).packed).length;
   const bedOnly = items.filter(it => st(it.id).bed && !st(it.id).packed).length;

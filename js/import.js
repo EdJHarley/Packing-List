@@ -4,7 +4,7 @@
 const filePicker = (label, cls = '') => `<label class="btn file ${cls}">${label}<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-input="file" class="sr"></label>`;
 
 function importView() {
-  return `<section class="sect"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
+  return `${templateSection()}<section class="sect"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
     <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="template">Download template</button></div></section>
   <section class="sect"><h2>From text</h2><p>A line ending in a colon starts a category. Items under <code>Essentials:</code> go on every trip. Add more categories after a bar, for example <code>Charger | Tech, Hand luggage</code>.</p>
     <textarea class="input" id="imptext" data-input="importtext" aria-label="List to import" placeholder="Essentials:&#10;Toothbrush | Toiletries&#10;&#10;Camping:&#10;Tent&#10;Head torch | Tech">${esc(ui.importText)}</textarea>

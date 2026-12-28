@@ -14,7 +14,7 @@ function generalView() {
     <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="export" ${S.items.length ? '' : 'disabled'}>Download as Excel</button><button class="btn danger" data-action="reset">Reset</button></div></section>
   <section class="sect side"><h2>Your account</h2><p>${PREVIEW ? 'Your Google account shows here on the real site.' : `Signed in with Google as <b>${esc(account.user.email)}</b>. Your lists are private to your account.`}</p>
     <div class="toolbar"><button class="btn" data-action="signout">Sign out of this device</button><button class="btn danger" data-action="deleteaccount">Delete my account</button></div></section>
-  <section class="sect side"><h2>Share this site</h2><p>Anyone with a Google account can use it. They start with their own empty list and never see yours.</p>
+  <section class="sect side"><h2>Share this site</h2><p>Anyone with a Google account can use it. ${account.template === 'owner' ? 'They start with an empty list and can copy your master list once, including notes. They never see your trips, and nothing they do changes your list.' : 'They start with their own empty list and never see yours.'}</p>
     <button class="btn" data-action="share">Share link</button></section>
   <section class="sect side"><h2>Sync</h2><p role="status">${PREVIEW ? 'Off in the preview. Changes stay in this browser.' : sync[account.status]}</p>
     ${PREVIEW ? '<button class="btn" data-action="resetdemo">Restore sample data</button>' : ''}</section>
