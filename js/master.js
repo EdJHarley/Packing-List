@@ -31,7 +31,7 @@ function masterList() {
   const q = ui.search.trim().toLowerCase(), f = ui.mfilter;
   const list = S.items.filter(it => (!q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q))
     && (!f || (f === '_ess' ? it.essential : f === '_none' ? !itemCats(it).length : it.cats.includes(f)))).sort(byName);
-  if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button></div>`;
+  if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button>${templateOffer()}</div>`;
   if (!list.length) return `<div class="empty"><p>No items match.</p></div>`;
   return `<div class="sheet">${list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
     <span class="mwhat"><span class="mname">${esc(it.name)}</span><span class="tags">${itemTags(it)}</span></span>

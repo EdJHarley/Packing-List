@@ -21,8 +21,9 @@ async function start() {
   render();
   try {
     account.sync = await PackingSync.connect(firebaseConfig, {
-      onUser(user) { account.user = user; if (!user) S = PackingSync.emptyState(); setStage(user ? 'waiting' : 'signedout'); },
+      onUser(user) { account.user = user; account.template = ''; if (!user) S = PackingSync.emptyState(); setStage(user ? 'waiting' : 'signedout'); },
       onData(state) { S = state; if (account.stage === 'ready') refresh(); else setStage('ready'); },
+      onTemplate(what) { account.template = what; if (account.stage === 'ready') refresh(); },
       onDeleted() { signOut(true); },
       onStatus(status) {
         if (account.status === status) return;
