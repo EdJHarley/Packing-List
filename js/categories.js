@@ -34,9 +34,10 @@ function catItemsList() {
     + (!list.length && !isNew ? '<p class="muted">Your master list is empty. Type an item above to add it.</p>' : '');
 }
 
-function addCatItem() {
+function addCatItem(sure) {
   const name = (ui.catItems.search || '').trim(), id = ui.catItems.id; if (!name) return;
   const was = S.items.find(it => it.name.toLowerCase() === name.toLowerCase());
+  if (!was && !sure && askDuplicate(name)) return;
   const it = was || { id: uid(), name, note: '', rule: plainRule().id, essential: false, cats: [] };
   if (id === '_ess') it.essential = true; else if (!it.cats.includes(id)) it.cats.push(id);
   if (!was) S.items.push(it);
