@@ -79,6 +79,12 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       await A.click('[data-action=deltrip]'); await A.click('[data-action=confirmdeltrip]'); await B.waitForFunction(() => trips().length === 1 && S.trip.name === 'Rome!'); assert.equal(await B.locator('.is-packed').count(), 3);
       await A.click('[data-action=undo]'); await B.waitForFunction(() => trips().length === 2 && S.trip.name === 'Leeds'); assert.equal(await B.locator('.tick.bed[aria-pressed=true]').count(), 1);
     }],
+    ['a trip template syncs, a trip made from it does too, and updating it reaches the other device', async () => {
+      const T = await device('tpl@example.com'), U = await device('tpl@example.com'); await importText(T, 'Essentials:\nHat\nCoat\nScarf'); await tab(T, 'trip'); await row(T, 'Coat').locator('.nn').click(); await T.click('[data-action=savetpl]'); await T.fill('#tplname', 'Winter'); await T.keyboard.press('Enter');
+      await U.waitForFunction(() => S.templates.length === 1 && S.trip.from === S.templates[0].id); await U.click('[data-action=newtrip]'); await U.click('.tplpick >> text="Winter"'); await U.click('[data-action=confirmnewtrip]'); await T.waitForFunction(() => S.trip.name === 'Winter' && trips().length === 2); assert.equal(await row(T, 'Coat').count(), 0);
+      await row(T, 'Scarf').locator('.nn').click(); await T.click('[data-action=savetpl]'); await T.click('[data-action=updatetpl]'); await U.waitForFunction(() => Object.keys(S.templates[0].items).length === 2);
+      await U.waitForTimeout(800); await U.reload(); await U.waitForSelector('.row'); assert.deepEqual(await U.evaluate(() => [trips().length, S.templates.length, S.templates[0].name]), [2, 1, 'Winter']); await T.context().close(); await U.context().close();
+    }],
     ['with the last trip deleted there are none, on every device and after a reload, and Undo brings it back', async () => {
       const del = async p => { await p.click('[data-action=deltrip]'); await p.click('[data-action=confirmdeltrip]'); }, none = p => p.waitForSelector('text=You have no trips', { timeout: 40000 });
       G = await device('trips@example.com'); await importText(G, 'Essentials:\nHat\nCoat'); await tab(G, 'trip'); await G.fill('.trip-name', 'Oslo'); await row(G, 'Hat').locator('.tick.packed').click();

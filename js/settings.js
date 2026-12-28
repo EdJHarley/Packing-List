@@ -12,6 +12,7 @@ function generalView() {
   const sync = { synced: 'Everything is synced.', saving: 'Saving your latest changes…', offline: "Offline. Changes are kept on this device and sync when you reconnect." };
   return `<section class="sect side"><h2>Your master list</h2><p>${S.items.length ? `${plural(S.items.length, 'item')} in your list.` : 'Your list is empty.'} Use Excel to edit it on a computer. It leaves out your trips, so use Backup below to keep a full copy.</p>
     <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="export" ${S.items.length ? '' : 'disabled'}>Download as Excel</button><button class="btn danger" data-action="reset">Reset</button></div></section>
+  ${templatesSection()}
   ${backupSection()}
   <section class="sect side"><h2>Your account</h2><p>${PREVIEW ? 'Your Google account shows here on the real site.' : `Signed in with Google as <b>${esc(account.user.email)}</b>. Your lists are private to your account.`}</p>
     <div class="toolbar"><button class="btn" data-action="signout">Sign out of this device</button><button class="btn danger" data-action="deleteaccount">Delete my account</button></div></section>

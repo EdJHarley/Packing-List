@@ -1,5 +1,5 @@
 /* The base every other file builds on: saved data, shared helpers and drawing the page.
-   S         this person's lists: items, categories, rules, trips and templateAt (see sync.js for how they are stored).
+   S         this person's lists: items, categories, rules, trips, trip templates and templateAt (see sync.js for how they are stored).
              S.trip is the trip that's open; S.others are the rest. trips() gives them all, oldest first.
              With no trips at all, trips() is empty and S.trip is a blank stand-in that is never shown.
    ui        what is open or being typed on this screen; never saved
@@ -30,7 +30,7 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 
 let S = PREVIEW ? read(KEY) || seed() : PackingSync.emptyState();
-S.others ||= []; // previews saved before there could be several trips
+S.others ||= []; S.templates ||= []; // previews saved before there were these
 let folded = read(LOOK_KEY) || {};
 const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.sync.push(S); };
 
@@ -61,7 +61,7 @@ function allTripItems(t = S.trip) {
 }
 
 function inTrip(it, t = S.trip) {
-  if (it.extra || it.essential) return true;
+  if (it.extra || it.essential || t.states[it.id]?.add) return true; // add: put on this trip by itself, without its category
   const cs = itemCats(it);
   if (!cs.length) return true; // uncategorised items are on every trip, so none can be missed
   return cs.some(c => t.cats.includes(c));
@@ -83,8 +83,8 @@ function tripGroups(items) {
   return ['_ess', ...S.categories.map(c => c.id), '_none', '_extra'].filter(k => groups[k]).map(k => [k, groups[k]]);
 }
 
-function defaultQty(it) {
-  return it.extra ? 1 : ownAmount(it) ?? ruleQty(ruleOf(it), S.trip.nights);
+function defaultQty(it, nights = S.trip.nights) {
+  return it.extra ? 1 : ownAmount(it) ?? ruleQty(ruleOf(it), nights);
 }
 /* An item on a "Set number" rule can have its own starting amount instead of the rule's */
 const ownAmount = it => ruleOf(it).kind === 'fixed' ? it.amount : undefined;

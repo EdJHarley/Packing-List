@@ -61,6 +61,14 @@
   .nnsec{margin-top:14px}
   .nnrow{padding-block:2px}
 
+  /* ---------- trip templates, trip-only items ---------- */
+  .tplline{grid-column:1/-1;margin:-6px 0 -8px;font-size:13px}
+  .tplline .btn{min-height:32px;font-size:13px;position:relative}
+  .tplline .btn::after{content:"";position:absolute;inset:-6px 0}
+  .only{font-size:12px}
+  button.nm{position:relative}
+  button.nm::after{content:"";position:absolute;inset:-6px 0}
+
   /* ---------- check pop-up, left to pack ---------- */
   .checkbtn{min-height:40px;padding:5px 12px}
   .lefthead{min-height:40px;margin-bottom:6px}

@@ -1,4 +1,5 @@
-/* What still has to be packed on the open trip: the Left to pack page, and the Check pop-up on the Trip page.
+/* The Left to pack page, with what still has to be packed on the open trip, and the Check pop-up on the Trip page, which goes
+   through the whole master list: also what isn't on the trip, because its categories weren't picked.
    ui.check, while the pop-up is open: tid, the trip; was, how each listed item stood before it was marked there. */
 'use strict';
 
@@ -24,20 +25,24 @@ function leftTapOk() { const now = Date.now(), ok = now - lastLeft > 300; if (ok
 
 /* ---------- the Check pop-up ---------- */
 const MARKS = { nn: { nn: true, bed: false, packed: false }, packed: { nn: false, bed: true, packed: true } };
-const markOf = id => st(id).nn ? 'nn' : st(id).packed ? 'packed' : '';
+/* What a trip template left out is still asked about, so it can't hide something this trip needs */
+const leftOut = id => !!(st(id).nn && st(id).out);
+const markOf = id => leftOut(id) ? '' : st(id).nn ? 'nn' : st(id).packed ? 'packed' : '';
 
-/* Everything that was left when the pop-up opened, so a marked item stays in view and can be changed back */
+/* Everything that was unmarked when the pop-up opened, so a marked item stays in view and can be changed back */
+const unmarked = () => allTripItems().filter(it => !markOf(it.id));
 function checkGroups() {
   const { was } = ui.check;
-  leftToPack().forEach(it => { was[it.id] ||= { ...st(it.id) }; });
-  return tripGroups(allTripItems().filter(it => was[it.id] && inTrip(it)));
+  unmarked().forEach(it => { was[it.id] ||= { ...st(it.id) }; });
+  return tripGroups(allTripItems().filter(it => was[it.id]));
 }
+const picksGroup = k => k.startsWith('_') || S.trip.cats.includes(k);
 
 function checkModal() {
-  const groups = checkGroups(), n = leftToPack().length;
+  const groups = checkGroups(), todo = unmarked(), n = todo.length, off = todo.filter(it => !inTrip(it) || leftOut(it.id)).length;
   const set = (action, as, label, pressed, data, off) => `<button class="cset ${as === 'nn' ? 'nnset' : 'packset'}" data-action="${action}" data-as="${as}" ${data} aria-pressed="${pressed}" ${off ? 'disabled' : ''}>${label}</button>`;
   const row = it => {
-    const m = markOf(it.id), q = qtyOf(it), about = [q > 1 ? `Quantity ${q}` : '', !m && st(it.id).bed ? q > 1 ? 'on the bed' : 'On the bed' : ''].filter(Boolean).join(', ');
+    const m = markOf(it.id), q = qtyOf(it), about = [leftOut(it.id) ? 'Left out by the trip template' : '', q > 1 ? `Quantity ${q}` : '', !m && st(it.id).bed ? q > 1 ? 'on the bed' : 'On the bed' : ''].filter(Boolean).join(', ');
     const b = (as, label) => set('checkset', as, label, m === as, `data-id="${it.id}" aria-label="${label}: ${esc(it.name)}"`);
     return `<div class="crow${m ? ' done' : ''}"><span><span class="nm">${esc(it.name)}</span>${about ? `<small>${about}</small>` : ''}</span>${b('nn', 'Not needed')}${b('packed', 'Packed')}</div>`;
   };
@@ -45,13 +50,19 @@ function checkModal() {
     const open = items.some(it => !markOf(it.id)), b = (as, label) => { const all = items.every(it => markOf(it.id) === as); return set('checkall', as, label, all, `data-g="${k}" aria-label="${label}: ${esc(groupName(k))}"`, !open && !all); };
     return `<div class="chead" style="${groupStyle(k)}"><h3><span class="dot"></span><span>${esc(groupName(k))}</span></h3>${b('nn', 'All not needed')}${b('packed', 'All packed')}</div>`;
   };
-  return `<h2>Check ${esc(tripName(S.trip))}</h2><p class="lead" role="status">${n ? `${plural(n, 'item')} not packed yet.` : groups.length ? 'Nothing left to sort out.' : 'Nothing is left to pack.'}${groups.length ? ' Changes save as you go. Tap a choice again to clear it.' : ''}</p>
-    ${groups.map(([k, items]) => `<section class="cgroup" aria-label="${esc(groupName(k))}">${head(k, items)}${items.map(row).join('')}</section>`).join('')}
+  const section = ([k, items]) => `<section class="cgroup" aria-label="${esc(groupName(k))}">${head(k, items)}${items.map(row).join('')}</section>`;
+  const on = groups.filter(([k]) => picksGroup(k)), rest = groups.filter(([k]) => !picksGroup(k));
+  return `<h2>Check ${esc(tripName(S.trip))}</h2><p class="lead" role="status">${n ? `${plural(n, 'item')} not packed yet${off ? `: ${n - off} on this trip and ${off} from the rest of your master list` : ''}.` : 'Nothing left to sort out.'}${groups.length ? ' Changes save as you go. Tap a choice again to clear it.' : ''}</p>
+    ${on.map(section).join('')}${rest.length ? `<div class="crest"><h3>Not in this trip's categories</h3><p>Anything you mark as packed here is added to the trip.</p></div>${rest.map(section).join('')}` : ''}
     <div class="actions"><button class="btn primary" data-action="closemodal">Done</button></div>`;
 }
 
 function markChecked(t, ids, as) {
-  ids.forEach(id => { const { bed, packed, nn } = ui.check.was[id]; Object.assign(st(id), as ? MARKS[as] : { bed, packed, nn }); });
+  const items = allTripItems();
+  ids.forEach(id => {
+    const { bed, packed, nn, add, out } = ui.check.was[id], s = Object.assign(st(id), as ? MARKS[as] : { bed, packed, nn }, { add: !!add, out: !as && !!out });
+    if (as === 'packed' && !inTrip(items.find(it => it.id === id))) s.add = true;
+  });
   save(); render(); redrawCheck(t.dataset);
 }
 
