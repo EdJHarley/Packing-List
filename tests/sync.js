@@ -1,12 +1,18 @@
-const assert = require('assert'), { serve, route, launch, run, row, tab, settings } = require('./lib');
+const assert = require('assert'), fs = require('fs'), path = require('path'), { serve, route, launch, run, row, tab, settings } = require('./lib');
 (async () => {
-  const server = await serve(5501), browser = await launch(), errors = []; let A, B, F, F2;
+  const server = await serve(5501), browser = await launch(), errors = []; let A, B, F, F2, N, O;
   const device = async (email, viewport = { width: 390, height: 844 }) => {
     const c = await browser.newContext({ viewport, serviceWorkers: 'block' }); await route(c, true);
     const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.addInitScript(e => { window.__email = e; }, email); await p.goto('http://127.0.0.1:5501/packing/'); await p.click('[data-action=signin]'); return p;
   };
   const importText = async (p, text) => { await tab(p, 'master'); await p.click('[data-m=import] >> nth=0'); await p.fill('#imptext', text); await p.click('[data-action=preview]'); await p.click('[data-action=doimport]'); };
+  // The database as the console sees it, past the rules
+  const raw = async (doc, fields) => (await fetch(`http://127.0.0.1:8080/v1/projects/demo-pack/databases/(default)/documents/${doc}`, { method: fields ? 'PATCH' : 'GET', headers: { authorization: 'Bearer owner' }, ...(fields && { body: JSON.stringify({ fields }) }) })).json();
+  const encode = v => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(encode) } } : { mapValue: { fields: fieldsOf(v) } };
+  const fieldsOf = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, encode(v)]));
+  const recordWith = async item => (await raw('users')).documents.find(d => JSON.stringify(d.fields.items || {}).includes(`"${item}"`));
+  const templateHas = async item => { for (let i = 0; i < 50; i++) { if (JSON.stringify(await raw('shared/template')).includes(`"${item}"`)) return; await new Promise(r => setTimeout(r, 100)); } throw new Error(`${item} never reached the template`); };
   const names = p => p.locator('.nm').allTextContents();
   await run([
     ['new account starts empty', async () => { A = await device('you@example.com'); await A.waitForSelector('text=Your master list is empty'); }],
@@ -55,11 +61,51 @@ const assert = require('assert'), { serve, route, launch, run, row, tab, setting
       await tab(B, 'trip'); await tab(A, 'trip'); await A.click('[data-action=newtrip]'); await A.fill('#tname', 'Leeds'); await A.click('[data-action=confirmnewtrip]');
       await B.waitForFunction(() => document.querySelector('.trip-name').value === 'Leeds'); assert.equal(await B.locator('.is-packed').count(), 0);
     }],
+    ['no template is offered until the owner is set up', async () => { await tab(F, 'master'); assert.equal(await F.locator('[data-action=copytemplate]').count(), 0); }],
+    ["naming the owner shares their master list, not their trips, and leaves their record alone", async () => {
+      await settings(A, 'general'); await A.waitForSelector('text=Everything is synced.'); const before = await recordWith('Jumper');
+      await raw('site/owner', fieldsOf({ email: 'you@example.com' })); for (const p of [A, B]) { await p.reload(); await p.waitForSelector('.main'); }
+      await templateHas('Jumper'); const t = await raw('shared/template');
+      assert.deepEqual(Object.keys(t.fields).sort(), ['categories', 'items', 'rules']); assert(!/Leeds|example\.com/.test(JSON.stringify(t)));
+      await settings(A, 'general'); await A.waitForSelector('text=can copy your master list once'); assert.deepEqual(await recordWith('Jumper'), before);
+      await tab(A, 'master'); await A.click('[data-m=import]'); assert.equal(await A.locator('[data-action=copytemplate]').count(), 0);
+    }],
+    ['a new person copies the template as it is at that moment', async () => {
+      N = await device('new@example.com'); await N.waitForSelector('[data-action=copytemplate]'); if (process.env.SHOTS) await N.screenshot({ path: path.join(process.env.SHOTS, 'template-trip.png') });
+      await tab(A, 'master'); await A.click('[data-action=additem]'); await A.fill('#ename', 'Latest thing'); await A.click('.modal .primary'); await templateHas('Latest thing');
+      const before = await recordWith('Latest thing'); await tab(N, 'master'); if (process.env.SHOTS) await N.screenshot({ path: path.join(process.env.SHOTS, 'template-master.png') });
+      await N.click('[data-action=copytemplate]'); await N.waitForSelector('.mrow:has-text("Latest thing")'); if (process.env.SHOTS) await N.screenshot({ path: path.join(process.env.SHOTS, 'template-copied.png') });
+      const list = p => p.evaluate(() => S.items.map(({ at, id, ...it }) => ({ ...it, cats: it.cats.map(catName).sort(), rule: ruleOf(it).name })).sort(byName));
+      assert.deepEqual(await list(N), await list(A)); assert.deepEqual(await N.evaluate(() => S.rules.map(describeRule)), await A.evaluate(() => S.rules.map(describeRule)));
+      assert.deepEqual(await recordWith('Latest thing'), before);
+    }],
+    ['Undo takes the copy out and lets them copy again', async () => { await N.click('[data-action=undo]'); await N.click('[data-action=copytemplate]'); await N.waitForSelector('.mrow:has-text("Latest thing")'); }],
+    ['it is offered only once, and later changes on either side stay separate', async () => {
+      await N.click('[data-m=import]'); assert.equal(await N.locator('[data-action=copytemplate]').count(), 0);
+      await settings(N, 'general'); await N.waitForSelector('text=Everything is synced.'); await N.click('[data-action=reset]'); await N.click('[data-action=confirmreset]'); await tab(N, 'master'); await N.waitForSelector('text=Nothing here yet');
+      await N.waitForTimeout(800); await N.reload(); await tab(N, 'master'); await N.waitForSelector('text=Nothing here yet'); await N.waitForTimeout(800); assert.equal(await N.locator('[data-action=copytemplate]').count(), 0);
+      await tab(A, 'master'); assert.equal(await A.locator('.mrow').count(), 7); await A.click('[data-action=additem]'); await A.fill('#ename', 'Too late'); await A.click('.modal .primary'); await templateHas('Too late'); assert.equal(await N.locator('.mrow').count(), 0);
+    }],
+    ['someone with a list keeps everything they have', async () => {
+      await importText(F, 'Pool:\nJumper\nGoggles'); const mine = () => F.evaluate(() => S.items.filter(i => ['Jumper', 'Goggles'].includes(i.name)).map(({ at, ...i }) => i)) /* at is stamped by the first save */, before = await mine();
+      assert.equal(before.length, 2); await settings(F, 'general'); await F.waitForSelector('text=Everything is synced.'); await F.reload(); await tab(F, 'master'); await F.click('[data-m=import]'); await F.click('[data-action=copytemplate]'); await F.waitForSelector('.mrow:has-text("Too late")');
+      assert.deepEqual(await mine(), before); assert.equal(await F.locator('.mrow').count(), 9);
+    }],
+    ['opening the site leaves an existing record exactly as it was', async () => {
+      // An account whose record was saved by an earlier version, plus a field this version doesn't know
+      O = await device('old@example.com'); await O.waitForSelector('text=Your master list is empty'); await settings(O, 'general'); await O.waitForSelector('text=Everything is synced.');
+      const id = (await raw('users')).documents.sort((a, b) => a.createTime < b.createTime ? 1 : -1)[0].name.split('/').pop();
+      const saved = JSON.parse(fs.readFileSync(path.join(__dirname, 'saved/2026-12-28.json'), 'utf8')); saved.items.i1.future = 'keep me';
+      const before = await raw(`users/${id}`, fieldsOf(saved)); await O.reload(); await tab(O, 'master'); await O.waitForSelector('.mrow:has-text("Socks")'); await O.waitForTimeout(1000);
+      assert.deepEqual(await raw(`users/${id}`), before);
+      await O.click('.mrow:has-text("Socks")'); await O.fill('#enote', 'Wool'); await O.click('.modal .primary'); await O.waitForTimeout(1000);
+      const after = await raw(`users/${id}`); before.fields.items.mapValue.fields.i1.mapValue.fields.note = { stringValue: 'Wool' }; assert.deepEqual(after.fields, before.fields);
+    }],
     ['sign-out clears the copy on this device', async () => {
       await settings(B, 'general'); await B.waitForSelector('text=Everything is synced.'); await B.click('[data-action=signout]'); await B.waitForSelector('[data-action=signin]');
       assert.deepEqual(await B.evaluate(async () => (await indexedDB.databases()).map(d => d.name).filter(n => n.startsWith('firestore'))), []);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
-  ], () => [A, B, F, F2].filter(Boolean));
+  ], () => [A, B, F, F2, N, O].filter(Boolean));
   await browser.close(); server.close();
 })();

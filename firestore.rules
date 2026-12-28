@@ -2,24 +2,49 @@ rules_version = '2';
 
 // Paste all of this into Firebase console > Firestore > Rules, then choose Publish. Nothing in it needs editing.
 // Anyone can sign in with Google. Each person can open only their own record, and a record can only hold packing lists.
+// The one shared thing is a copy of the owner's master list: everyone signed in can read it, and only the owner can change it.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isGoogle() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    // The owner's address is kept in the database, in site/owner, because this file is public.
+    function isOwner() {
+      return isGoogle() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == get(/databases/$(database)/documents/site/owner).data.email.lower().trim();
+    }
+    function isMasterList(d) {
+      return d.items is map && d.items.size() <= 2000
+        && d.categories is map && d.categories.size() <= 300
+        && d.rules is map && d.rules.size() <= 200;
+    }
+
     match /users/{uid} {
       function isMe() {
-        return request.auth != null && request.auth.uid == uid
-          && request.auth.token.firebase.sign_in_provider == 'google.com';
+        return isGoogle() && request.auth.uid == uid;
       }
       function isPackingList(d) {
-        return d.keys().hasOnly(['items', 'categories', 'rules', 'trip', 'packing'])
+        return d.keys().hasOnly(['items', 'categories', 'rules', 'trip', 'packing', 'templateAt'])
           && d.keys().hasAll(['items', 'categories', 'rules', 'trip', 'packing'])
-          && d.items is map && d.items.size() <= 2000
-          && d.categories is map && d.categories.size() <= 300
-          && d.rules is map && d.rules.size() <= 200
+          && isMasterList(d)
+          && d.get('templateAt', 0) is int
           && d.packing is map && d.packing.size() <= 50
           && d.trip is map && d.trip.keys().hasOnly(['id', 'name', 'nights', 'cats']);
       }
       allow get, delete: if isMe();
       allow create, update: if isMe() && isPackingList(request.resource.data);
+    }
+
+    match /shared/template {
+      allow get: if isGoogle();
+      allow delete: if isOwner();
+      allow create, update: if isOwner() && isMasterList(request.resource.data)
+        && request.resource.data.keys().hasOnly(['items', 'categories', 'rules']);
+    }
+
+    // Made by hand in the Firebase console, so nobody can change it from the site.
+    match /site/owner {
+      allow get: if isOwner();
     }
     // Everything else stays closed, including lists of who uses the site.
   }

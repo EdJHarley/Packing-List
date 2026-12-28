@@ -1,5 +1,5 @@
 /* The base every other file builds on: saved data, shared helpers and drawing the page.
-   S         this person's lists: items, categories, rules and trip (see sync.js for how they are stored)
+   S         this person's lists: items, categories, rules, trip and templateAt (see sync.js for how they are stored)
    ui        what is open or being typed on this screen; never saved
    onClick   what each button does. A button with data-action="x" runs onClick.x(button, its data-id, "x").
    onSubmit  forms with data-form="x"; onInput and onChange: fields with data-input="x"
@@ -32,7 +32,7 @@ let folded = read(LOOK_KEY) || {};
 const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.sync.push(S); };
 
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
-const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '' };
+const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '', template: '' }; // template: see onTemplate in sync.js
 
 const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
 
