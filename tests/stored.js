@@ -28,3 +28,8 @@ assert.deepEqual([back(empty).trip, back(empty).packing], [empty.trip, {}]);
 const trip = { name: 'Oslo', nights: 2, cats: [], at: 5, states: {}, extras: {} };
 assert.equal(fromDoc({ ...empty, packing: { t1: trip } }).trip.name, 'Oslo');
 console.log('ok   no trips');
+
+/* A trip template is never taken for a trip, and is left alone by edits elsewhere */
+const tpl = { template: true, name: 'City', nights: 2, cats: [], items: {}, extras: [] }, only = fromDoc({ ...empty, packing: { p1: tpl } });
+assert.deepEqual([only.trip.id, only.others.length, only.templates.length], ['none', 0, 1]); assert.deepEqual(back({ ...empty, packing: { p1: tpl } }).packing, { p1: tpl });
+console.log('ok   trip templates');

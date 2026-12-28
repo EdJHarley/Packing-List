@@ -58,7 +58,7 @@
 .group + .group{margin-top:14px}
 .ghead,.row{display:grid;grid-template-columns:minmax(0,1fr) 52px 52px 44px;align-items:center;padding-right:4px}
 @media (min-width:900px){.ghead,.row{grid-template-columns:minmax(0,1fr) 52px 52px 48px}}
-.ghead{width:100%;border:0;text-align:left;padding-left:var(--gutter);position:sticky;top:0;background:var(--surface);z-index:2;min-height:52px}
+.ghead{width:100%;border:0;text-align:left;padding-left:var(--gutter);position:sticky;top:env(safe-area-inset-top);background:var(--surface);z-index:2;min-height:52px}
 .ghead .gt{display:flex;align-items:center;gap:9px;min-width:0}
 .ghead .gt svg{width:16px;height:16px;color:var(--flint);transition:transform .15s;flex:none;transform:rotate(90deg)}
 .ghead[aria-expanded="false"] .gt svg{transform:none}
@@ -68,7 +68,7 @@
 .ghead .gc.all{color:var(--green-ink)}
 .ghead .col{font-size:13px;color:var(--muted);text-align:center;white-space:nowrap}
 .ghead[aria-expanded="false"] .col{visibility:hidden}
-.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--control);text-decoration-thickness:1px;text-underline-offset:4px}
+button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--control);text-decoration-thickness:1px;text-underline-offset:4px}
 .ghead:focus-visible{outline-offset:-3px;border-radius:var(--sheet)}
 .row{min-height:var(--row-h);padding-block:5px;padding-left:var(--gutter);position:relative;background:var(--surface);touch-action:pan-y;transition:transform .15s ease,background .15s}
 @media (hover:hover){.row:hover{background:color-mix(in srgb,var(--sunk) 55%,var(--surface))}}
@@ -110,6 +110,30 @@
 .kbd-hint span{white-space:nowrap}
 @media (min-width:900px) and (hover:hover){.kbd-hint{display:flex}.row{scroll-margin-top:52px}}
 kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-radius:5px;padding:1px 6px;margin-right:2px;background:var(--surface)}
+
+/* ---------- check pop-up, left to pack ---------- */
+.checkbtn{display:inline-flex;align-items:center;gap:7px;flex:none;color:var(--blue)}
+.checkbtn svg{width:17px;height:17px}
+.leftsum{margin-bottom:14px}
+.leftdone{padding:28px 0;color:var(--muted);line-height:1.5}
+.leftdone .done-note{display:block;margin-bottom:6px}
+/* Name, then Not needed, then Packed. The buttons in a heading do the whole category. */
+.chead,.crow{display:grid;grid-template-columns:minmax(0,1fr) 82px 70px;gap:6px;align-items:center;overflow-wrap:anywhere}
+.cgroup{margin-bottom:20px}
+.crest{margin:28px 0 14px;padding:12px 14px;border-radius:var(--radius);background:var(--sunk)}
+.crest h3{margin:0;font-size:16px;font-weight:600}
+.crest p{margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--muted)}
+.chead{border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:4px}
+.chead h3{margin:0;font-size:17px;line-height:1.25;font-weight:600;display:flex;align-items:baseline;gap:8px}
+.crow{min-height:48px;padding-block:3px}
+.crow small{display:block;font-size:13px;color:var(--muted)}
+.crow.done .nm{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.cset{border:0;border-radius:var(--radius);background:var(--sunk);min-height:42px;padding:4px 6px;font-size:13px;line-height:1.2;font-weight:550}
+.chead .cset{background:none;color:var(--blue);box-shadow:inset 0 0 0 1px var(--line)}
+@media (hover:hover){.cset:hover:not(:disabled){background:var(--blue-tint)}}
+.cset:disabled{opacity:.45;cursor:default}
+.cset.nnset[aria-pressed="true"]{background:var(--red);color:var(--on-color)}
+.cset.packset[aria-pressed="true"]{background:var(--green);color:var(--on-color)}
 
 /* ---------- master ---------- */
 .page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:12px}
@@ -222,7 +246,7 @@ table.preview th{font-weight:550;padding-top:14px}
 .bulk th.bsel{display:block;padding:4px 8px}
 .bulk td{padding:0}
 .brow{display:grid;grid-template-columns:44px minmax(0,1fr) auto 42px;grid-template-areas:"s n n m" ". c c c" ". q e e";gap:4px 4px;align-items:center;padding:12px 8px;border-top:1px solid var(--line)}
-.bgroup{display:block;position:sticky;top:0;z-index:2;background:var(--surface);border-top:1px solid var(--line)}
+.bgroup{display:block;position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--surface);border-top:1px solid var(--line)}
 .bgroup td{display:block}
 .bgroup div{display:flex;align-items:center;gap:9px;padding:2px 8px}
 .bgroup h3{margin:0;font-size:19px;line-height:1.2;font-weight:600;min-width:0;overflow-wrap:anywhere}
@@ -289,3 +313,16 @@ body:has(.bbox) .toast{bottom:calc(200px + env(safe-area-inset-bottom))}
   .sect.side > :is(.toolbar,.btn){grid-area:1/2/3/3;align-self:start;justify-self:start}
   .sect.side > p{margin:0}
 }
+.nocat{margin:4px 0;font-size:14px;line-height:1.45;color:var(--muted)}
+.nocat b{color:var(--ink);font-weight:550}
+/* ---------- trip templates, trip-only items ---------- */
+.tplline{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;margin-top:-10px;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.tplline .btn{min-height:36px;padding:4px 6px;margin-left:-6px}
+.tplline span + .btn{margin-left:0}
+.tplupdate{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin-bottom:18px;border-radius:var(--radius);background:var(--sunk);overflow-wrap:anywhere}
+.tplupdate .btn{flex:none}
+.tplsum{margin:10px 0 0}
+.tplrow{flex-wrap:nowrap;padding-left:var(--gutter)}
+button.nm{border:0;background:none;padding:4px 0;margin:-4px 0;text-align:left;overflow-wrap:anywhere;min-width:0}
+@media (hover:hover){button.nm:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
+.only{font-size:13px;color:var(--blue);white-space:nowrap}

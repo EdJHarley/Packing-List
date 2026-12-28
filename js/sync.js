@@ -4,7 +4,12 @@
      categories { categoryId: { name, color, pos } }
      trip       { id, name, nights, cats }, the trip that's open. Its id is 'none' when there are no trips
      rules      { ruleId: { name, kind, amount, every, extra, max, pos } }
-     packing    { tripId: { name, nights, cats, at, states: { itemId: {...} }, extras: { itemId: { name, at } } } }, every trip
+     packing    { tripId: { name, nights, cats, at, states: { itemId: {...} }, extras: { itemId: { name, at } }, from } }, every trip
+                A state holds bed, packed, nn (not needed), add (on this trip without its category), qty,
+                and out: nn came from a trip template, so Check still asks about it. Each only if set.
+                `from` is the trip template it was made from, if any.
+                Trip templates are in here too, as { template: true, name, nights, cats, items, extras }, because firestore.rules
+                allows no new top-level field. They have no `at`, so versions from before them leave them alone.
      templateAt when this person copied the template, or absent if they haven't
    People already have lists saved in this shape. Add fields, but never rename, remove or reuse one:
    tests/stored.js checks that. Opening the site never writes to an existing record.
@@ -39,7 +44,7 @@ const defaultRules = () => [
   { ...newRule(), id: 'pick', name: 'Choose each trip', kind: 'fixed' },
 ];
 function emptyState() {
-  return { items: [], categories: [], rules: defaultRules(), trip: { id: 'first', at: 0, name: '', nights: 3, cats: [], states: {}, extras: [] }, others: [], templateAt: 0 };
+  return { items: [], categories: [], rules: defaultRules(), trip: { id: 'first', at: 0, name: '', nights: 3, cats: [], states: {}, extras: [] }, others: [], templates: [], templateAt: 0 };
 }
 
 /* App state to stored document. Items keep the order they were added through `at`. */
@@ -53,24 +58,25 @@ function toDoc(S) {
     const states = {}, extras = {};
     Object.entries(t.states).forEach(([id, s]) => {
       const o = {};
-      ['bed', 'packed', 'nn'].forEach(k => { if (s[k]) o[k] = true; });
+      ['bed', 'packed', 'nn', 'add', 'out'].forEach(k => { if (s[k]) o[k] = true; });
       if (s.qty != null) o.qty = s.qty;
       if (Object.keys(o).length) states[id] = o;
     });
     stamp(t.extras, extras, e => ({ name: e.name, at: e.at }));
-    d.packing[t.id] = { name: t.name, nights: t.nights, cats: [...t.cats], at: t.at || 0, states, extras };
+    d.packing[t.id] = { name: t.name, nights: t.nights, cats: [...t.cats], at: t.at || 0, states, extras, ...(t.from && { from: t.from }) };
   });
+  (S.templates || []).forEach(({ id, name, nights, cats, items, extras }) => { d.packing[id] = { template: true, name, nights, cats, items, extras }; });
   if (S.templateAt) d.templateAt = S.templateAt;
   return d;
 }
 /* A trip deleted on one device while another was offline can leave a few ticks behind. Without `at` they aren't a trip. */
-const isTrip = p => typeof p.at === 'number';
+const isTrip = p => typeof p.at === 'number' && !p.template;
 function fromDoc(d) {
   const e = emptyState(), packing = d.packing || {}, open = { ...e.trip, ...(d.trip || {}) };
   const readTrip = (id, was) => {
     const p = packing[id] || {}, t = { ...was, ...p }, states = {};
     Object.entries(p.states || {}).forEach(([k, s]) => { states[k] = { bed: false, packed: false, nn: false, ...s }; });
-    return { id, at: t.at, name: t.name, nights: t.nights, cats: t.cats, states, extras: toList(p.extras, byAt).filter(x => x.name) };
+    return { id, at: t.at, name: t.name, nights: t.nights, cats: t.cats, states, extras: toList(p.extras, byAt).filter(x => x.name), ...(p.from && { from: p.from }) };
   };
   // The last trip was deleted here while another was added on a device that was offline: open that one
   const saved = Object.keys(packing).filter(id => id !== NO_TRIP && isTrip(packing[id])).map(id => readTrip(id, e.trip)).sort(byAt);
@@ -83,6 +89,7 @@ function fromDoc(d) {
     rules: rules.length ? rules : e.rules,
     trip,
     others: saved.filter(t => t.id !== trip.id),
+    templates: Object.entries(packing).filter(([, p]) => p.template && p.name).map(([id, { name, nights = 3, cats = [], items = {}, extras = [] }]) => ({ id, name, nights, cats, items, extras })),
     templateAt: d.templateAt || 0,
   };
 }
@@ -114,7 +121,7 @@ function diff(from, to) {
   if (!same(from.trip, to.trip)) out.push([['trip'], to.trip]); // whole, so it never mixes two trips
   Object.entries(to.packing).forEach(([id, p]) => {
     const was = from.packing[id];
-    if (!was) { out.push([['packing', id], p]); return; }
+    if (!was || p.template) { if (!was || !same(was, p)) out.push([['packing', id], p]); return; } // a template whole, so it never mixes two setups
     const { states: s0, extras: x0, ...a } = was, { states, extras, ...b } = p;
     maps(['packing', id], a, b, false);
     maps(['packing', id, 'states'], s0, states, true);

@@ -23,7 +23,7 @@ function previewView() {
   </div>
   ${known ? '<p class="help">Adding updates the items you already have with anything filled in here.</p>' : ''}
   <div class="sheet"><table class="preview"><thead><tr><th>Item</th><th>Categories</th><th>Quantity</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td><span class="tags">${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</span></td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
+    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td><span class="tags">${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}${r.exists || r.essential || r.cats.length ? '' : '<span class="tag">Uncategorised</span>'}</span></td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 
@@ -182,9 +182,18 @@ function workbook(items) {
   ]);
 }
 
-function download(name, blob) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+/* Saves a file, then says so. In the iPhone Home Screen app an ordinary download opens a page with no way back,
+   so there the file goes to the iPhone's own save sheet instead, which has Save to Files. */
+function download(name, blob, saved) {
+  const file = new File([blob], name, { type: blob.type });
+  if (isIPhone && isApp && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).then(() => toast(saved), err => { if (err.name !== 'AbortError') { console.error(err); toast("Couldn't save the file. Try again."); } });
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 120000); // iPhones ask first, and need the file until the answer
+  toast(saved);
 }
 
 Object.assign(onClick, {
@@ -202,10 +211,9 @@ Object.assign(onClick, {
       <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmreplace">Replace list</button></div>`);
   },
   confirmreplace() { applyImport(true); },
-  template() { download('packing-list-template.xlsx', workbook([['Passport', 'Documents; Hand luggage', plainRule().name, 'No', 'Check expiry date'], ['Socks', 'Clothes', (S.rules.find(r => r.kind === 'nights') || plainRule()).name, 'Yes', ''], ['Sun cream', 'Toiletries; Beach', plainRule().name, 'No', '']])); },
+  template() { download('packing-list-template.xlsx', workbook([['Passport', 'Documents; Hand luggage', plainRule().name, 'No', 'Check expiry date'], ['Socks', 'Clothes', (S.rules.find(r => r.kind === 'nights') || plainRule()).name, 'Yes', ''], ['Sun cream', 'Toiletries; Beach', plainRule().name, 'No', '']]), 'Template downloaded'); },
   export() {
-    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleText(it), it.essential ? 'Yes' : 'No', it.note])));
-    toast('Master list downloaded');
+    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleText(it), it.essential ? 'Yes' : 'No', it.note])), 'Master list downloaded');
   },
 });
 

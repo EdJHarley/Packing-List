@@ -1,21 +1,23 @@
-/* The Trip page: trip setup, the packing list, ticks, quantities for this trip, and adding, switching and deleting trips. */
+/* The Trip page: trip setup, the packing list, ticks, quantities for this trip, and adding, switching and deleting trips.
+   The Left to pack page and the Check pop-up are in left.js. */
 'use strict';
 
-function tripView() {
+/* What the Trip and Left to pack pages show when there is no trip to open, or '' */
+function noTripView() {
   if (!S.items.length && !S.trip.extras.length && !S.others.length) return `<div class="empty"><p>Your master list is empty. Add the things you pack, then come back here to tick them off.</p><button class="btn primary" data-action="tab" data-tab="master">Open master list</button>${templateOffer()}</div>`;
-  if (!trips().length) return `<div class="empty"><p>You have no trips. Add one to start packing.</p><button class="btn primary" data-action="newtrip">New trip</button></div>`;
+  return trips().length ? '' : `<div class="empty"><p>You have no trips. Add one to start packing.</p><button class="btn primary" data-action="newtrip">New trip</button></div>`;
+}
+
+function tripView() {
+  const none = noTripView(); if (none) return none;
   const items = shownItems();
   const packed = items.filter(it => st(it.id).packed).length;
   const bedOnly = items.filter(it => st(it.id).bed && !st(it.id).packed).length;
   const pct = n => items.length ? (n / items.length * 100).toFixed(1) : 0;
-  const groups = {};
-  items.forEach(it => (groups[groupFor(it)] ||= []).push(it));
-  const order = ['_ess', ...S.categories.map(c => c.id), '_none', '_extra'].filter(k => groups[k]);
+  const groups = tripGroups(items);
   const nnItems = allTripItems().filter(it => inTrip(it) && st(it.id).nn).sort(byName);
-  const gname = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
-  const gstyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
   return `${keysHint()}${tripsBar()}<div class="trip">
-    <div class="trip-head"><input class="trip-name" data-input="tripname" data-id="${S.trip.id}" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name"><button class="iconbtn del" data-action="deltrip" title="Delete this trip" aria-label="Delete this trip">${I.bin}</button></div>
+    <div class="trip-head"><input class="trip-name" data-input="tripname" data-id="${S.trip.id}" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name"><button class="btn checkbtn" data-action="check" aria-label="Check what's left to pack">${I.check}Check</button><button class="iconbtn del" data-action="deltrip" title="Delete this trip" aria-label="Delete this trip">${I.bin}</button></div>
   <section class="setup" aria-label="Trip setup">
       <div class="nights"><span class="label" id="nights-l">Nights</span>
         <span class="stepper big" role="group" aria-labelledby="nights-l">
@@ -29,14 +31,15 @@ function tripView() {
     <div class="legend"><span><i class="p"></i>${packed} packed</span><span><i class="b"></i>${bedOnly} on the bed</span></div>
   </div>
     <div class="cats-pick"><span class="label">Categories for this trip</span>${catsLine()}${catChips(S.trip.cats, 'tripcat')}</div>
+    ${templateLine()}
   </section>
   <div class="trip-list">
   <div class="list" id="triplist">
-    ${order.length ? order.map(k => {
-      const coll = !!folded[k]; const g = groups[k]; const done = g.filter(it => st(it.id).packed).length;
-      return `<section class="group sheet" aria-label="${esc(gname(k))}">
-      <button class="ghead" style="${gstyle(k)}" data-action="collapse" data-g="${k}" aria-expanded="${!coll}">
-        <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(gname(k))}</h3><span class="gc num${done === g.length ? ' all' : ''}">${done === g.length ? 'All packed' : `${done} of ${g.length}`}</span></span></span><span class="col">On bed</span><span class="col">Packed</span><span></span>
+    ${groups.length ? groups.map(([k, g]) => {
+      const coll = !!folded[k]; const done = g.filter(it => st(it.id).packed).length;
+      return `<section class="group sheet" aria-label="${esc(groupName(k))}">
+      <button class="ghead" style="${groupStyle(k)}" data-action="collapse" data-g="${k}" aria-expanded="${!coll}">
+        <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(groupName(k))}</h3><span class="gc num${done === g.length ? ' all' : ''}">${done === g.length ? 'All packed' : `${done} of ${g.length}`}</span></span></span><span class="col">On bed</span><span class="col">Packed</span><span></span>
       </button>
       ${coll ? '' : g.map(rowHtml).join('')}
     </section>`; }).join('') : `<div class="empty"><p>No essentials yet. Pick the categories this trip needs above.</p></div>`}
@@ -60,7 +63,7 @@ function keysHint() {
 
 /* Phones only: the chosen categories in one line, which opens and closes the choices */
 function catsLine() {
-  const names = S.trip.cats.filter(id => id === '_none' ? hasUncat() : cat(id)).sort((a, b) => (a === '_none') - (b === '_none') || catOrder(a) - catOrder(b)).map(catName);
+  const names = S.trip.cats.filter(cat).sort((a, b) => catOrder(a) - catOrder(b)).map(catName);
   const line = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ') || 'Only essentials so far';
   return `<button class="catsopen" data-action="catsopen" aria-expanded="${ui.catsOpen}"><span><b>Categories for this trip</b><small>${esc(line)}</small></span>${I.chev}</button>`;
 }
@@ -73,7 +76,7 @@ function rowHtml(it) {
       <button data-action="qty" data-d="1" data-id="${it.id}" aria-label="More ${esc(it.name)}">+</button></span>
       ${s.qty != null && !it.extra && s.qty !== defaultQty(it) ? `<button class="btn quiet small qreset" data-action="qtyreset" data-id="${it.id}">Reset to ${defaultQty(it)}</button>` : ''}`;
   return `<div class="row${s.packed ? ' is-packed' : ''}" tabindex="0" data-id="${it.id}">
-    <div class="iname"><span class="nm">${esc(it.name)}</span>${stepper}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>
+    <div class="iname">${it.extra ? `<button class="nm" data-action="extra" data-id="${it.id}" aria-haspopup="dialog">${esc(it.name)}</button><span class="only">Trip only</span>` : `<span class="nm">${esc(it.name)}</span>`}${stepper}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>
     <button class="tick bed" data-action="bed" data-id="${it.id}" aria-pressed="${s.bed}" aria-label="On bed: ${esc(it.name)}">${I.check}</button>
     <button class="tick packed" data-action="packed" data-id="${it.id}" aria-pressed="${s.packed}" aria-label="Packed: ${esc(it.name)}">${I.check}</button>
     <button class="nn" data-action="nn" data-id="${it.id}" title="${it.extra ? 'Remove from this trip' : 'Not needed for this trip'}" aria-label="${it.extra ? 'Remove' : 'Not needed for this trip'}: ${esc(it.name)}">${I.remove}</button>
@@ -81,11 +84,11 @@ function rowHtml(it) {
 }
 
 function catChips(selected, action) {
-  const counts = id => S.items.filter(it => id === '_none' ? !itemCats(it).length && !it.essential : it.cats.includes(id)).length;
-  const ids = [...S.categories.map(c => c.id), ...(hasUncat() ? ['_none'] : [])];
+  const counts = id => S.items.filter(it => it.cats.includes(id)).length;
+  const ids = S.categories.map(c => c.id);
   const all = ids.every(id => selected.includes(id));
   return `<div class="chips" role="group" aria-label="Categories for this trip">
-    <span class="chip locked" title="Essential items are on every trip">Essentials, always included</span>
+    <span class="chip locked" title="Essential items are on every trip">Essentials, always included</span>${hasUncat() ? '\n    <span class="chip locked plain" title="Items without a category are on every trip">Uncategorised, always included</span>' : ''}
     ${ids.map(id => `<button type="button" class="chip" style="${cc(id)}" data-action="${action}" data-cat="${id}" aria-pressed="${selected.includes(id)}"><span class="dot"></span>${esc(catName(id))}<span class="n num">${counts(id)}</span></button>`).join('')}
     <button type="button" class="chip all" data-action="${action}" data-cat="_all" aria-pressed="${all}">${all ? 'Clear all' : 'Select all'}</button>
   </div>`;
@@ -93,15 +96,28 @@ function catChips(selected, action) {
 
 function toggleCatList(list, c) {
   if (c !== '_all') return toggleIn(list, c);
-  const ids = [...S.categories.map(x => x.id), ...(hasUncat() ? ['_none'] : [])];
+  const ids = S.categories.map(x => x.id);
   return ids.every(id => list.includes(id)) ? [] : ids;
 }
 
+/* The row after this one, or the one before if it is the last */
+function rowBeside(id) {
+  const ids = [...app.querySelectorAll('.list .row')].map(r => r.dataset.id), i = ids.indexOf(id);
+  return ids[i + 1] || ids[i - 1] || null;
+}
+/* For Undo: changes the trip that is open now, even if another one is open by then */
+function undoOnTrip(id, change) {
+  const tid = S.trip.id;
+  return () => { const t = trips().find(x => x.id === tid); if (!t) return; change(t); ui.focusId = id; save(); render(); };
+}
+
 function setTick(id, kind) {
-  const s = st(id);
+  const s = st(id), prev = { ...s };
   if (kind === 'bed') { s.bed = !s.bed; if (!s.bed) s.packed = false; }
   if (kind === 'packed') { s.packed = !s.packed; if (s.packed) s.bed = true; }
-  ui.focusId = id; save(); render();
+  const gone = ui.tab === 'left' && s.packed; // it leaves the Left to pack page
+  ui.focusId = gone ? rowBeside(id) : id; save(); render();
+  if (gone) toast(`${allTripItems().find(i => i.id === id).name} packed`, undoOnTrip(id, t => { t.states[id] = prev; }));
 }
 
 function changeQty(id, d) {
@@ -111,25 +127,23 @@ function changeQty(id, d) {
 }
 
 function markNN(id) {
-  const it = allTripItems().find(i => i.id === id), tid = S.trip.id;
-  const undo = change => () => { const t = trips().find(x => x.id === tid); if (!t) return; change(t); ui.focusId = id; save(); render(); };
-  const rows = [...app.querySelectorAll('.list .row')]; const idx = rows.findIndex(r => r.dataset.id === id);
-  ui.focusId = (rows[idx + 1] || rows[idx - 1] || {}).dataset?.id || null;
+  const it = allTripItems().find(i => i.id === id);
+  ui.focusId = rowBeside(id);
   if (it.extra) {
     const pos = S.trip.extras.findIndex(e => e.id === id); const [ex] = S.trip.extras.splice(pos, 1); const prev = { ...st(id) };
     save(); render();
-    toast(`${it.name} removed from this trip`, undo(t => { t.extras.splice(pos, 0, ex); t.states[id] = prev; }));
+    toast(`${it.name} removed from this trip`, undoOnTrip(id, t => { t.extras.splice(pos, 0, ex); t.states[id] = prev; }));
     return;
   }
   const s = st(id); const prev = { ...s };
   s.nn = true; s.bed = false; s.packed = false;
   save(); render();
-  toast(`${it.name} marked not needed`, undo(t => { t.states[id] = prev; }));
+  toast(`${it.name} marked not needed`, undoOnTrip(id, t => { t.states[id] = prev; }));
 }
 
 /* ---------- several trips ---------- */
 const tripName = t => t.name.trim() || 'Unnamed trip';
-const isUnused = t => !t.name.trim() && !t.cats.length && !t.extras.length && !Object.values(t.states).some(s => s.bed || s.packed || s.nn || s.qty != null);
+const isUnused = t => !t.name.trim() && !t.cats.length && !t.extras.length && !Object.values(t.states).some(s => s.bed || s.packed || s.nn || s.add || s.qty != null);
 
 function tripProgress(t) {
   const items = allTripItems(t).filter(it => inTrip(it, t) && !t.states[it.id]?.nn);
@@ -164,10 +178,14 @@ function deleteTrip(id) {
 
 const newTrip = ({ name, nights, cats }) => ({ id: uid(), at: Math.max(Date.now(), ...trips().map(t => (t.at || 0) + 1)), name, nights, cats, states: {}, extras: [] });
 
+/* Keeps the name typed in the New trip pop-up while it is redrawn */
+function keepNewTrip() { const n = document.getElementById('tname'); if (n) ui.nt.name = n.value; }
+
 function newTripModal() {
   const n = ui.nt;
   return `<h2>New trip</h2><p class="lead">${isUnused(S.trip) && !S.others.length ? 'Everything starts unticked.' : 'Everything starts unticked. Your other trips stay as they are.'}</p>
-    <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="e.g. Peak District, May"></div>
+    ${templatePicker()}
+    <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="${esc(templateById(n.tpl)?.name || 'e.g. Peak District, May')}"></div>
     <div class="field"><span class="label">Nights</span><span class="stepper big">
       <button type="button" data-action="ntnights" data-d="-1" ${n.nights <= 0 ? 'disabled' : ''} aria-label="One fewer night">−</button><span class="val num">${n.nights}</span><button type="button" data-action="ntnights" data-d="1" aria-label="One more night">+</button></span></div>
     <div class="field"><span class="label">Categories for this trip</span>${catChips(n.cats, 'ntcat')}</div>
@@ -180,11 +198,11 @@ Object.assign(onClick, {
   nights(t) { S.trip.nights = Math.max(0, S.trip.nights + Number(t.dataset.d)); save(); render(); refocus(t); },
   collapse(t) { const g = t.dataset.g; folded[g] = !folded[g]; write(LOOK_KEY, folded); render(); const b = app.querySelector(`.ghead[data-g="${g}"]`); if (b) b.focus({ preventScroll: true }); },
   bed(t, id, a) { setTick(id, a); },
-  packed(t, id, a) { setTick(id, a); },
+  packed(t, id, a) { if (ui.tab !== 'left' || leftTapOk()) setTick(id, a); },
   qty(t, id) { changeQty(id, Number(t.dataset.d)); },
   qtyreset(t, id) { delete st(id).qty; save(); render(); },
   nn(t, id) { markNN(id); },
-  restore(t, id) { st(id).nn = false; ui.nnOpen = true; save(); render(); toast('Back on the list'); },
+  restore(t, id) { st(id).nn = false; delete st(id).out; ui.nnOpen = true; save(); render(); toast('Back on the list'); },
   opentrip(t, id) {
     const next = S.others.find(x => x.id === id); if (!next) return;
     showTrip(next, true); save(); render(); app.querySelector('.tripbtn[aria-current]').focus({ preventScroll: true });
@@ -199,11 +217,11 @@ Object.assign(onClick, {
     if (trips().length >= MAX_TRIPS) { toast(`You can have ${MAX_TRIPS} trips at once. Delete one first.`); return; }
     ui.nt = { name: '', nights: 3, cats: [] }; openModal(newTripModal());
   },
-  ntnights(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
-  ntcat(t) { const n = document.getElementById('tname'); ui.nt.name = n ? n.value : ui.nt.name; ui.nt.cats = toggleCatList(ui.nt.cats, t.dataset.cat); setModal(newTripModal()); },
+  ntnights(t) { keepNewTrip(); ui.nt.nights = Math.max(0, ui.nt.nights + Number(t.dataset.d)); setModal(newTripModal()); },
+  ntcat(t) { keepNewTrip(); ui.nt.cats = toggleCatList(ui.nt.cats, t.dataset.cat); setModal(newTripModal()); },
   confirmnewtrip() {
-    const name = (document.getElementById('tname') || {}).value || '';
-    showTrip(newTrip({ name: name.trim(), nights: ui.nt.nights, cats: ui.nt.cats }), !isUnused(S.trip)); folded = {}; write(LOOK_KEY, folded);
+    keepNewTrip(); const { nights, cats } = ui.nt, name = ui.nt.name.trim(), tpl = templateById(ui.nt.tpl);
+    showTrip(tpl ? tripFromTemplate(tpl, { name: name || tpl.name, nights, cats }) : newTrip({ name, nights, cats }), !isUnused(S.trip)); folded = {}; write(LOOK_KEY, folded);
     save(); closeModal(); render(); window.scrollTo(0, 0); toast('New trip added');
   },
 });
@@ -225,7 +243,7 @@ document.addEventListener('toggle', e => { if (e.target.dataset?.toggle === 'nn'
 
 /* keyboard: shortcuts on the trip page (listed by keysHint), and Escape for dialogs */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && modalRoot.innerHTML) { closeModal(); return; }
+  if (e.key === 'Escape' && modalRoot.innerHTML) { leaveModal(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || modalRoot.innerHTML || e.target.matches('input,textarea,select') || !document.getElementById('triplist')) return;
   const k = e.key.toLowerCase();
   if (k === 's' || k === 'w') { jumpCategory(k === 's' ? 1 : -1); return; }
@@ -256,7 +274,7 @@ function jumpCategory(d) {
 /* swipe left on a row (touch screens) to mark it not needed */
 let sw = null;
 
-app.addEventListener('touchstart', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('button')) return; sw = { r, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 }; }, { passive: true });
+app.addEventListener('touchstart', e => { const r = e.target.closest('.row'); if (!r || e.target.closest('button:not(.nm)')) return; sw = { r, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 }; }, { passive: true });
 
 app.addEventListener('touchmove', e => {
   if (!sw) return; const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;

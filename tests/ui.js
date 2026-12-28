@@ -8,7 +8,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
   };
   const fits = async what => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${what} is ${over}px too wide`); };
   const shot = async name => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-  const upload = (name, buffer) => p.setInputFiles('input[type=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
+  const upload = (name, buffer) => p.setInputFiles('input[data-input=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
   const save = async action => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-action=${action}]`)]); const f = path.join(SHOTS || os.tmpdir(), d.suggestedFilename()); await d.saveAs(f); return f; };
   const items = () => p.evaluate(() => S.items.map(({ at, id, ...it }) => ({ ...it, cats: it.cats.map(catName).sort(), rule: ruleOf(it).name })).sort(byName));
   const sizes = { iphone16pro: [{ width: 402, height: 874 }], phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
@@ -128,6 +128,39 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.click('[data-action=newtrip]'); await p.evaluate(() => document.activeElement.blur()); await key('s'); assert.equal((await at())[0], null); await key('Escape'); await tab(p, 'master'); await key('s'); await key('w');
       await p.setViewportSize({ width: 390, height: 844 }); await tab(p, 'trip'); assert.equal(await p.isVisible('.kbd-hint'), false);
     }],
+    ['trip templates: save, start from, change, update, save as new, rename, delete', async () => {
+      await open({ width: 402, height: 874 }); const setup = () => p.evaluate(() => JSON.stringify(setupOf(S.trip))), line = () => p.textContent('.tplline'), reload = async () => { await p.reload(); await p.waitForSelector('.row'); };
+      const start = async (name, trip = '') => { await p.click('[data-action=newtrip]'); await p.click(`.tplpick >> text="${name}"`); await p.fill('#tname', trip); await p.click('[data-action=confirmnewtrip]'); };
+      await p.click('[data-action=newtrip]'); assert.equal(await p.locator('.tplpick').count(), 0); await p.click('.modal .quiet');
+      await row(p, 'Jeans').locator('.nn').click(); await row(p, 'Socks').locator('.stepper [data-d="1"]').click(); await p.fill('.quickadd input', 'Kite'); await p.keyboard.press('Enter'); await row(p, 'Kite').locator('.stepper [data-d="1"]').click(); await row(p, 'Kite').locator('.tick.packed').click();
+      const packed = await p.locator('.is-packed').count(), first = await setup(); await p.click('[data-action=savetpl]'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-savetpl'); await fits('save trip template'); await p.fill('#tplname', 'City <b>'); await p.keyboard.press('Enter'); assert.match(await line(), /From City <b>/);
+      await reload(); await start('City <b>'); assert.equal(await p.inputValue('.trip-name'), 'City <b>'); assert.equal(await setup(), first); assert.equal(await p.locator('.tick[aria-pressed=true]').count(), 0); assert.equal(await row(p, 'Kite').locator('.val').textContent(), '2'); assert.equal(await row(p, 'Jeans').count(), 0); assert.doesNotMatch(await line(), /changed/);
+      // Check still asks about what the template left out, and remembers the answer
+      const check = () => p.click('[data-action=check]'), jeans = p.locator('.crow', { has: p.locator('.nm:text-is("Jeans")') }), done = () => p.click('.modal .actions .primary'); await check();
+      assert.equal(await p.locator('.crow').count(), await p.evaluate(() => S.items.length + S.trip.extras.length)); assert.match(await jeans.textContent(), /Left out by the trip template/);
+      await jeans.locator('.nnset').click(); assert.equal(await jeans.locator('.nnset').getAttribute('aria-pressed'), 'true'); await jeans.locator('.nnset').click(); assert.match(await jeans.textContent(), /Left out/); await jeans.locator('.nnset').click(); await done(); assert.doesNotMatch(await line(), /changed/);
+      await reload(); await check(); assert.equal(await jeans.count(), 0); await done();
+      // nights and ticks aren't changes, items are
+      await p.click('[data-action=nights][data-d="1"]'); await row(p, 'Socks').locator('.tick.bed').click(); assert.doesNotMatch(await line(), /changed/); await row(p, 'Jumper').locator('.nn').click(); assert.match(await line(), /changed/);
+      const saved = () => p.evaluate(() => JSON.stringify(S.templates)), was = await saved(); await p.click('[data-action=savetpl]'); await p.click('[data-action=updatetpl]'); assert.notEqual(await saved(), was); assert.doesNotMatch(await line(), /changed/);
+      await p.click('[data-action=undo]'); assert.equal(await saved(), was); await p.click('[data-action=savetpl]'); await p.click('[data-action=updatetpl]');
+      await p.click('.tripbtn:has-text("Lisbon")'); assert.equal(await setup(), first); assert.equal(await p.locator('.is-packed').count(), packed); // the first trip didn't change
+      await p.click('.tripbtn:has-text("City")'); await p.click('[data-action=savetpl]'); await p.fill('#tplname', 'city <B>'); await p.keyboard.press('Enter'); await p.waitForSelector('.toast:has-text("already have")'); await p.fill('#tplname', 'Hike'); await p.keyboard.press('Enter'); assert.match(await line(), /From Hike/);
+      // things deleted since are left out, and a trip-only item that joined the master list is used from there
+      await p.evaluate(() => { S.items = S.items.filter(i => i.name !== 'Jumper'); S.categories.shift(); S.items.push({ id: 'kite', name: 'kite', note: '', rule: 'one', essential: false, cats: [S.categories.at(-1).id] }); S.trip.cats = []; save(); render(); });
+      await p.click('[data-action=newtrip]'); await p.click('.tplpick >> text="Hike"'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-newfromtpl'); await fits('new trip from a template'); await p.fill('#tname', 'Alps'); await p.click('.modal [data-action=ntcat][data-cat=_all]'); await p.click('[data-action=confirmnewtrip]'); assert.equal(await p.inputValue('.trip-name'), 'Alps'); assert.equal(await row(p, 'kite').count(), 1); assert.equal(await row(p, 'Kite').count(), 0);
+      await settings(p, 'general'); await fits('settings with trip templates'); await p.fill('[data-input=tplname] >> nth=1', 'City <b>'); await p.keyboard.press('Tab'); assert.equal(await p.inputValue('[data-input=tplname] >> nth=1'), 'Hike'); await p.fill('[data-input=tplname] >> nth=1', 'Walk'); await p.keyboard.press('Tab');
+      const trips = await p.evaluate(() => S.others.length); await p.click('[data-action=deltpl] >> nth=1'); assert.equal(await p.locator('.tplrow').count(), 1); assert.equal(await p.evaluate(() => S.others.length), trips); await p.click('[data-action=undo]'); assert.equal(await p.locator('.tplrow').count(), 2);
+    }],
+    ['a trip-only item: flagged, and moved to the master list with its ticks', async () => {
+      await open({ width: 402, height: 874 }); await p.fill('.quickadd input', 'Gonk'); await p.keyboard.press('Enter'); const r = row(p, 'Gonk'); assert.equal(await r.locator('.only').count(), 1); assert.equal(await row(p, 'Socks').locator('.only').count(), 0);
+      await r.locator('.stepper [data-d="1"]').click(); await r.locator('.tick.bed').click(); const n = await p.evaluate(() => S.items.length), before = await p.evaluate(() => JSON.stringify([S.trip.extras, allTripItems().filter(i => i.extra).map(i => st(i.id))]));
+      await r.locator('button.nm').click(); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-triponly'); await fits('trip-only pop-up'); await p.click('[data-action=extramove]'); assert.equal(await p.inputValue('#ename'), 'Gonk');
+      await p.click('.modal [data-action=ecat] >> text="Camping"'); await p.click('.modal .actions .primary'); // a category this trip doesn't have
+      assert.equal(await p.evaluate(() => S.items.length), n + 1); assert.equal(await r.count(), 1); assert.equal(await r.locator('.only').count(), 0); assert.equal(await r.locator('.tick.bed').getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => { const i = S.items.at(-1); return [i.name, S.trip.states[i.id].qty].join(); }), 'Gonk,2');
+      await p.click('[data-action=undo]'); assert.equal(await p.evaluate(() => S.items.length), n); assert.equal(await p.evaluate(() => JSON.stringify([S.trip.extras, allTripItems().filter(i => i.extra).map(i => st(i.id))])), before);
+      await p.fill('.quickadd input', 'Passport'); await p.keyboard.press('Enter'); await p.locator('.row:has(.only) button.nm:text-is("Passport")').click(); await p.click('[data-action=extramove]'); await p.click('.modal .actions .primary'); await p.waitForSelector('.dups'); await p.click('[data-action=dupback]'); assert.equal(await p.textContent('.modal h2'), 'Move to master list'); await p.click('.modal [data-action=closemodal]');
+    }],
     ['the template imports cleanly', async () => {
       await tab(p, 'master'); await p.click('[data-m=import]'); const f = await save('template'); await upload('t.xlsx', fs.readFileSync(f)); await p.waitForSelector('text=Check before importing');
       assert.equal(await p.locator('table.preview tbody tr').count(), 3); assert.equal(await p.locator('.warn').count(), 0);
@@ -176,6 +209,112 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await here.locator('.bcats .btn').click(); assert.equal(await home(), want.first); await p.waitForSelector(`.toast:has-text("is now under ${want.first}")`);
       await here.locator('.bopen').click(); while (await here.locator('.chip[aria-pressed=true]').count()) await here.locator('.chip[aria-pressed=true]').first().click();
       await here.locator('.bcats .btn').click(); assert.equal(await home(), 'Uncategorised'); await here.locator('[data-action=bess]').click(); assert.equal(await home(), 'Essentials');
+    }],
+    ['an item without a category is under Uncategorised on every trip', async () => {
+      await open({ width: 402, height: 874 }); const n = await p.evaluate(() => S.trip.cats.includes('_none')); assert.equal(n, false);
+      await tab(p, 'master'); await p.click('[data-action=additem]'); await p.waitForSelector('.nocat'); await p.fill('#ename', 'Quilted gonk'); await shot('phone-uncategorised'); await p.click('.modal .primary'); await p.waitForSelector('.toast:has-text("under Uncategorised")');
+      const seen = () => p.locator('.group:has(h3:text-is("Uncategorised")) .row:has-text("Quilted gonk")').count(); await tab(p, 'trip'); assert.equal(await seen(), 1); await p.click('.tripbtn:has-text("Lake")'); assert.equal(await seen(), 1);
+      await p.click('[data-action=newtrip]'); await p.click('[data-action=confirmnewtrip]'); assert.equal(await seen(), 1); await p.click('[data-action=catsopen]'); assert.equal(await p.locator('.setup .chip.locked').count(), 2); await fits('categories');
+      await p.click('.setup [data-cat=_all]'); assert.equal(await p.getAttribute('.setup [data-cat=_all]', 'aria-pressed'), 'true'); await p.click('.setup [data-cat=_all]'); assert.equal(await seen(), 1);
+    }],
+    ['Check: mark items and whole categories, change back, more than once', async () => {
+      for (const [name, size] of [['iphone', { width: 402, height: 874 }], ['small', { width: 320, height: 600 }], ['desktop', { width: 1280, height: 800 }]]) { await open(size); await p.click('[data-action=check]'); await p.waitForTimeout(SHOTS ? 300 : 0); await shot(name + '-check'); await fits('check'); const over = await p.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollWidth - m.clientWidth; }); assert(over <= 0, 'check pop-up is too wide'); }
+      await open({ width: 402, height: 874 }); const states = () => p.evaluate(() => JSON.stringify(allTripItems().map(i => [i.name, st(i.id).bed, st(i.id).packed, st(i.id).nn, st(i.id).qty])));
+      const left = () => p.evaluate(() => unmarked().length), rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), before = await states(), n = await left();
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), n); assert.match(await p.textContent('.modal .lead'), new RegExp(`^${n} items not packed`)); assert.equal(await rowOf('Socks').count(), 0);
+      await rowOf('Jeans').locator('.packset').click(); assert.equal(await left(), n - 1); await rowOf('Jeans').locator('.packset').click(); assert.equal(await states(), before);
+      await rowOf('Jeans').locator('.packset').click(); const clothes = p.locator('.cgroup:has(h3:has-text("Clothes"))'), all = clothes.locator('.chead .nnset'); await all.click();
+      assert.equal(await clothes.locator('.crow:not(.done)').count(), 0); assert.equal(await rowOf('Jeans').locator('.packset').getAttribute('aria-pressed'), 'true'); assert.equal(await rowOf('Jumper').locator('.nnset').getAttribute('aria-pressed'), 'true'); assert.equal(await all.isDisabled(), true); // Jeans stays packed
+      await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-check-marked');
+      const toil = p.locator('.cgroup:has(h3:has-text("Toiletries"))'), was = await states(); await toil.locator('.chead .packset').click(); assert.equal(await toil.locator('.crow.done').count(), await toil.locator('.crow').count()); await toil.locator('.chead .packset').click(); assert.equal(await states(), was);
+      await p.click('.modal .actions .primary'); assert.match(await p.textContent('.nnsec summary'), /Not needed/); assert.equal(await row(p, 'Jumper').count(), 0); assert.equal(await row(p, 'Jeans').getAttribute('class'), 'row is-packed');
+      await p.reload(); await p.waitForSelector('.row'); const again = await left(); await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), again); assert.equal(await rowOf('Jeans').count(), 0);
+      while (await p.locator('.cgroup:has(.crow:not(.done))').count()) await p.locator('.cgroup:has(.crow:not(.done)) .chead .packset').first().click();
+      assert.equal(await left(), 0); assert.match(await p.textContent('.modal .lead'), /Nothing left/); await p.click('.modal .actions .primary'); await p.waitForSelector('text=Everything is packed.'); assert.equal(await p.locator('.tripbtn:not(.new)').count(), 2);
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), 0); await p.click('.modal .actions .primary');
+    }],
+    ['Check covers the whole master list, and packing something from it adds it to the trip', async () => {
+      await open({ width: 402, height: 874 }); const rowOf = n => p.locator('.crow', { has: p.locator(`.nm:text-is("${n}")`) }), total = await p.evaluate(() => S.items.length + S.trip.extras.length - allTripItems().filter(i => markOf(i.id)).length);
+      const off = await p.evaluate(() => S.items.filter(i => !inTrip(i)).map(i => i.name)); assert(off.length > 2); const [a, b] = off; const stored = n => p.evaluate(n => PackingSync.toDoc(S).packing[S.trip.id].states[S.items.find(i => i.name === n).id], n);
+      await p.click('[data-action=check]'); assert.equal(await p.locator('.crow').count(), total); assert.match(await p.textContent('.modal .lead'), new RegExp(`${total - off.length} on this trip and ${off.length} from the rest`));
+      await p.locator('.crest').scrollIntoViewIfNeeded(); await p.waitForTimeout(SHOTS ? 300 : 0); await shot('iphone-check-rest'); await rowOf(a).locator('.packset').click(); assert.deepEqual(await stored(a), { bed: true, packed: true, add: true });
+      await rowOf(a).locator('.nnset').click(); assert.deepEqual(await stored(a), { nn: true }); await rowOf(a).locator('.nnset').click(); assert.equal(await stored(a), undefined); await rowOf(a).locator('.packset').click(); await rowOf(b).locator('.nnset').click();
+      await p.click('.modal .actions .primary'); assert.equal(await row(p, a).getAttribute('class'), 'row is-packed'); assert.equal(await row(p, b).count(), 0); await p.reload(); await p.waitForSelector('.row'); await row(p, a).locator('.bed').click(); assert.equal(await row(p, a).getAttribute('class'), 'row'); // unticked, but still on the trip
+      await p.click('[data-action=check]'); assert.equal(await rowOf(a).count(), 1); assert.equal(await rowOf(b).count(), 0); await p.click('.modal .actions .primary');
+    }],
+    ['tapping outside a pop-up keeps what was typed or chosen', async () => {
+      await open({ width: 402, height: 874 }); await tab(p, 'master'); const outside = () => p.mouse.click(200, 8), shut = async () => assert.equal(await p.locator('.modal').count(), 0);
+      await p.click('[data-action=additem]'); await outside(); await shut(); await p.click('[data-action=additem]'); await p.fill('#ename', 'Kite'); await outside(); assert.equal(await p.inputValue('#ename'), 'Kite'); await p.waitForSelector('.toast:has-text("Not saved yet")'); await shot('iphone-notsaved');
+      await p.keyboard.press('Escape'); assert.equal(await p.inputValue('#ename'), 'Kite'); await p.click('.modal .quiet'); await shut();
+      await p.click('.mrow'); await outside(); await shut(); await p.click('.mrow'); await p.click('.modal [data-action=eess]'); await outside(); assert.equal(await p.locator('.modal').count(), 1); await p.click('.modal .actions .primary'); await shut();
+      await tab(p, 'trip'); await p.click('[data-action=newtrip]'); await p.click('.modal [data-cat=clothes]'); await outside(); assert.equal(await p.getAttribute('.modal [data-cat=clothes]', 'aria-pressed'), 'true'); await p.click('.modal .quiet');
+      await p.click('[data-action=check]'); await p.locator('.cset').nth(3).click(); await p.keyboard.press('Escape'); await shut();
+    }],
+    ['a deleted item can be brought back, with its ticks and place', async () => {
+      await open({ width: 402, height: 874 }); const all = () => p.evaluate(() => JSON.stringify([S.items, trips().map(t => t.states)])); await p.evaluate(() => { const id = S.items.find(i => i.name === 'Socks').id; S.others[0].states[id] = { bed: true, packed: true, nn: false }; save(); }); const before = await all();
+      await tab(p, 'master'); await p.click('.mrow:has-text("Socks")'); await p.fill('#ename', 'Renamed'); await p.click('[data-action=delitem]'); await p.click('[data-action=delitem]'); await p.waitForSelector('.toast:has-text("Socks deleted")'); assert.notEqual(await all(), before);
+      await p.click('[data-action=undo]'); assert.deepEqual(JSON.parse(await all()), JSON.parse(before)); // whatever order the ticks are kept in
+    }],
+    ['Check follows a change from another device', async () => {
+      await open({ width: 402, height: 874 }); await p.click('[data-action=check]'); const n = await p.locator('.crow').count();
+      await p.evaluate(() => { const c = JSON.parse(JSON.stringify(S)), id = leftToPack()[0].id; (c.trip.states[id] ||= {}).packed = true; S = c; refresh(); }); assert.equal(await p.locator('.crow').count(), n); assert.equal(await p.locator('.crow.done').count(), 1);
+      await p.evaluate(() => { const c = JSON.parse(JSON.stringify(S)); [c.trip, c.others[0]] = [c.others[0], c.trip]; S = c; refresh(); }); assert.equal(await p.locator('.modal').count(), 0);
+    }],
+    ['Left to pack: choose a trip, tick, undo', async () => {
+      for (const [name, size, scheme] of [['desktop', { width: 1280, height: 800 }], ['small', { width: 320, height: 600 }], ['dark', { width: 402, height: 874 }, 'dark'], ['iphone', { width: 402, height: 874 }]]) { await open(size, scheme); await tab(p, 'left'); await shot(name + '-left'); await fits('left to pack'); }
+      const n = await p.evaluate(() => leftToPack().length), rows = () => p.locator('.row').count(); assert.equal(await rows(), n); assert.equal(await row(p, 'Socks').count(), 0); assert.match(await p.textContent('.tripbtn[aria-current]'), new RegExp(`${n} left`));
+      await row(p, 'Jeans').locator('.bed').click(); assert.equal(await rows(), n); await row(p, 'Jeans').locator('.packed').click(); assert.equal(await rows(), n - 1); await p.locator('.row .tick.packed').first().click(); assert.equal(await rows(), n - 1); // a second tap straight away is ignored
+      await p.click('[data-action=undo]'); assert.equal(await rows(), n); assert.equal(await row(p, 'Jeans').locator('.bed').getAttribute('aria-pressed'), 'true');
+      await p.click('.tripbtn:has-text("Lake")'); assert.equal(await p.locator('h1').textContent(), 'Left to pack'); assert.equal(await rows(), await p.evaluate(() => shownItems().length)); await row(p, 'Socks').waitFor();
+      await p.evaluate(() => { leftToPack().forEach(i => { st(i.id).packed = true; }); save(); render(); }); await p.waitForSelector('.leftdone:has-text("Everything is packed")'); await shot('iphone-left-done');
+      await open({ width: 1280, height: 800 }); await tab(p, 'left'); const m = await rows(); await p.keyboard.press('s'); await p.keyboard.press('e'); await p.keyboard.press('e'); assert.equal(await rows(), m - 2); await p.keyboard.press('n'); assert.equal(await rows(), m - 3);
+      await p.evaluate(() => { S.others = []; S.trip = PackingSync.noTrip(); save(); render(); }); await p.waitForSelector('text=You have no trips');
+    }],
+    ['iPhone: how to add the site to the Home Screen, and the app itself', async () => {
+      const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+      for (const app of [false, true]) {
+        const c = await browser.newContext({ userAgent: ua, viewport: { width: 402, height: 874 } }); await route(c); if (app) await c.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+        p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto('file://' + path.join(SITE, 'index.html')); assert.equal((await p.textContent('.login')).includes("Safari's sign-in"), app); if (app) await shot('iphone-app-signin'); await p.click('[data-action=signin]');
+        await settings(p, 'general'); assert.equal(await p.locator('h2:text-is("Add to your Home Screen")').count(), app ? 0 : 1); if (!app) await shot('iphone-addhome');
+      }
+      const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'); for (const [, f] of html.matchAll(/apple-touch-(?:icon|startup-image)" href="([^"]+)"/g)) assert(fs.existsSync(path.join(SITE, f)), f);
+    }],
+    ['backup: everything comes back, on another device too, and can be undone', async () => {
+      await open({ width: 402, height: 874 }); const all = () => p.evaluate(() => JSON.stringify(PackingSync.toDoc(S))), file = (body, name = 'b.json') => p.setInputFiles('[data-input=backupfile]', { name, mimeType: 'application/json', buffer: Buffer.from(body) });
+      await tab(p, 'trip'); await row(p, 'Passport').locator('.tick.packed').click(); await p.evaluate(() => { S.items[0].amount = 4; S.trip.name = 'Rome <b>é</b>'; st(S.items[1].id).qty = 7; S.templates = [{ id: 'tplone', name: 'City break', nights: 3, cats: ['clothes'], items: { [S.items[1].id]: { nn: true }, [S.items[2].id]: { add: true, qty: 2 } }, extras: [{ name: 'Kite', qty: 2 }, { name: 'Map' }] }]; S.trip.from = 'tplone'; Object.assign(st(S.items[2].id), { add: true, out: true }); save(); render(); });
+      await settings(p, 'general'); await shot('iphone-backup'); await fits('backup'); const was = await all(), text = fs.readFileSync(await save('backup'), 'utf8'); assert.deepEqual(JSON.parse(text).lists, JSON.parse(was)); assert(!/@/.test(text));
+      await p.evaluate(() => { S.items.splice(0, 3); S.items.push({ id: 'extra1', name: 'Kite', note: '', rule: 'one', essential: true, cats: [] }); S.trip = newTrip({ name: 'Oslo', nights: 2, cats: [] }); S.templates = [{ ...S.templates[0], id: 'tpltwo', name: 'Skiing' }]; save(); render(); }); const later = await all();
+      await file(text); await p.waitForSelector('text=Restore this backup?'); const said = await p.textContent('.modal'); assert(said.includes('1 item will be removed: Kite') && said.includes('1 trip will be removed: Oslo') && said.includes('1 trip template will be removed: Skiing') && said.includes('Rome <b>é</b>')); await shot('iphone-restore'); await fits('restore'); assert.equal(await all(), later);
+      await p.click('.modal .quiet'); assert.equal(await all(), later); await file(text); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), was); await p.click('[data-action=undo]'); assert.equal(await all(), later); assert.equal(await p.locator('[data-action=gobackrestore]').count(), 0);
+      await file(text); await p.click('[data-action=confirmrestore]'); await p.reload(); await settings(p, 'general'); assert.equal(await all(), was); await p.click('[data-action=gobackrestore]'); await p.waitForSelector('text=Go back to before'); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), later);
+      await open({ width: 1280, height: 800 }); await settings(p, 'general'); await shot('desktop-backup'); await file(text); await p.waitForSelector('text=Restore this backup?'); await shot('desktop-restore'); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), was);
+    }],
+    ['iPhone app: files go to the save sheet, not a download that leaves the app', async () => {
+      const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+      for (const app of [true, false]) {
+        const c = await browser.newContext({ userAgent: ua, viewport: { width: 402, height: 874 } }); await route(c);
+        await c.addInitScript(app => { window.shared = []; if (app) Object.defineProperty(navigator, 'standalone', { value: true }); navigator.canShare = () => true; navigator.share = async d => { if (window.cancel) throw new DOMException('', 'AbortError'); window.shared.push([d.files[0].name, await d.files[0].text()]); }; }, app);
+        p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); let downloads = 0; p.on('download', () => downloads++); await p.goto('file://' + path.join(SITE, 'index.html')); await p.click('[data-action=signin]'); await settings(p, 'general');
+        if (!app) { await save('backup'); assert.equal(await p.evaluate(() => shared.length), 0); continue; }
+        await p.evaluate(() => { cancel = true; }); await p.click('[data-action=backup]'); await p.waitForTimeout(200); assert.equal(await p.locator('.toast').count(), 0);
+        await p.evaluate(() => { cancel = false; }); await p.click('[data-action=backup]'); await p.waitForSelector('.toast:has-text("Backup saved")'); const [name, text] = await p.evaluate(() => shared[0]); assert.match(name, /^packing-backup-\d{4}-\d\d-\d\d\.json$/); assert.equal(JSON.parse(text).app, 'packing-list');
+        await p.click('[data-action=export]'); await p.waitForSelector('.toast:has-text("Master list downloaded")'); assert.equal(await p.evaluate(() => shared[1][0]), 'packing-master-list.xlsx'); assert.equal(downloads, 0);
+      }
+    }],
+    ['backups made from lists saved by every earlier version open', async () => {
+      const dir = path.join(__dirname, 'saved'); for (const f of fs.readdirSync(dir)) await p.evaluate(([lists]) => {
+        const S2 = readBackup(JSON.stringify({ app: 'packing-list', saved: '2026-12-28T10:00:00Z', site: '2026-12-28', lists })).state, direct = PackingSync.fromDoc(lists);
+        if (JSON.stringify(PackingSync.toDoc(S2)) !== JSON.stringify(PackingSync.toDoc(direct))) throw new Error('changed');
+        const mine = S; S = direct; try { makeBackup(); } finally { S = mine; }
+      }, [JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))]);
+    }],
+    ['files that are not a good backup change nothing', async () => {
+      const before = await p.evaluate(() => JSON.stringify(S)), good = await p.evaluate(() => makeBackup()), G = change => { const o = JSON.parse(good); change(o); return JSON.stringify(o); }, first = o => Object.values(o.lists.items)[0];
+      const danger = '"><img src=x onerror=alert(1)>', cases = [['hello', "isn't a backup"], ['null', "isn't a backup"], ['[]', "isn't a backup"], ['{"app":"packing-list"}', "isn't a backup"], [good.slice(0, -40), "isn't a backup"], [G(o => { o.site = '2099-01-01'; }), 'newer version'],
+        ...[o => { delete o.site; }, o => { o.saved = 'x'; }, o => { delete o.lists.items; }, o => { o.lists.items = []; }, o => { o.lists.items[danger] = first(o); }, o => { o.lists.items.constructor = first(o); }, o => { o.lists.items.i = null; }, o => { first(o).name = { a: 1 }; }, o => { first(o).cats = 'x'; }, o => { first(o).cats = [danger]; }, o => { first(o).amount = -1; }, o => { o.lists.trip.id = danger; }, o => { o.lists.trip.nights = '3'; }, o => { o.lists.categories.zz = { name: 'x', color: danger, pos: 1 }; }, o => { Object.values(o.lists.rules)[0].kind = 'other'; }, o => { o.lists.packing.tt = { template: true, name: 'x', nights: 1, cats: [], items: {}, extras: {} }; }, o => { o.lists.packing.tt = { template: true, name: 'x', nights: 1, cats: [], items: {}, extras: [{ name: 5 }] }; }, o => { o.lists.packing[o.lists.trip.id] = { template: true, name: 'x' }; }].map(c => [G(c), 'damaged']),
+        [good.replace('"items": {', '"items": { "__proto__": {"name":"x"},'), 'damaged'], [G(o => { first(o).note = 'x'.repeat(1.1e6); }), 'too large']];
+      for (const [body, message] of cases) { await p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; }); await p.setInputFiles('[data-input=backupfile]', { name: 'b.json', mimeType: '', buffer: Buffer.from(body) }); await p.waitForSelector(`.toast:has-text("${message}")`, { timeout: 4000 }).catch(() => { throw new Error(`${message}: ${body.slice(0, 80)}`); }); assert.equal(await p.locator('.modal').count(), 0); }
+      assert.equal(await p.evaluate(() => JSON.stringify(S)), before);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);

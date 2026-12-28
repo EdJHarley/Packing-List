@@ -1,5 +1,5 @@
 /* The base every other file builds on: saved data, shared helpers and drawing the page.
-   S         this person's lists: items, categories, rules, trips and templateAt (see sync.js for how they are stored).
+   S         this person's lists: items, categories, rules, trips, trip templates and templateAt (see sync.js for how they are stored).
              S.trip is the trip that's open; S.others are the rest. trips() gives them all, oldest first.
              With no trips at all, trips() is empty and S.trip is a blank stand-in that is never shown.
    ui        what is open or being typed on this screen; never saved
@@ -30,14 +30,14 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 
 let S = PREVIEW ? read(KEY) || seed() : PackingSync.emptyState();
-S.others ||= []; // previews saved before there could be several trips
+S.others ||= []; S.templates ||= []; // previews saved before there were these
 let folded = read(LOOK_KEY) || {};
 const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.sync.push(S); };
 
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
 const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '', template: '' }; // template: see onTemplate in sync.js
 
-const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
+const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null, check: null, restore: null };
 
 /* Everything the master list is made of, for Undo */
 const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip, others: S.others });
@@ -61,9 +61,9 @@ function allTripItems(t = S.trip) {
 }
 
 function inTrip(it, t = S.trip) {
-  if (it.extra || it.essential) return true;
+  if (it.extra || it.essential || t.states[it.id]?.add) return true; // add: put on this trip by itself, without its category
   const cs = itemCats(it);
-  if (!cs.length) return t.cats.includes('_none');
+  if (!cs.length) return true; // uncategorised items are on every trip, so none can be missed
   return cs.some(c => t.cats.includes(c));
 }
 
@@ -76,8 +76,15 @@ function groupFor(it) {
   return cs.find(c => S.trip.cats.includes(c)) || cs[0];
 }
 
-function defaultQty(it) {
-  return it.extra ? 1 : ownAmount(it) ?? ruleQty(ruleOf(it), S.trip.nights);
+/* The open trip's items under their headings, in order: [[group, items], ...] */
+function tripGroups(items) {
+  const groups = {};
+  items.forEach(it => (groups[groupFor(it)] ||= []).push(it));
+  return ['_ess', ...S.categories.map(c => c.id), '_none', '_extra'].filter(k => groups[k]).map(k => [k, groups[k]]);
+}
+
+function defaultQty(it, nights = S.trip.nights) {
+  return it.extra ? 1 : ownAmount(it) ?? ruleQty(ruleOf(it), nights);
 }
 /* An item on a "Set number" rule can have its own starting amount instead of the rule's */
 const ownAmount = it => ruleOf(it).kind === 'fixed' ? it.amount : undefined;
@@ -96,14 +103,14 @@ function render() {
       <div class="brand">${esc(siteName)}</div>
       <nav class="nav">${navButtons()}</nav>
     </aside>
-    <main class="main" id="main">${bannerView()}${ui.tab === 'trip' ? tripView() : ui.tab === 'master' ? masterView() : settingsView()}</main>
+    <main class="main" id="main">${bannerView()}${ui.tab === 'trip' ? tripView() : ui.tab === 'left' ? leftView() : ui.tab === 'master' ? masterView() : settingsView()}</main>
     <nav class="tabbar" aria-label="Tabs">${navButtons()}</nav>
   </div>`;
   if (ui.focusId) { const r = app.querySelector(`.row[data-id="${ui.focusId}"]`); if (r) r.focus({ preventScroll: true }); }
 }
 
 function navButtons() {
-  return [['trip','Trip',I.trip],['master','Master list',I.list],['settings','Settings',I.gear]]
+  return [['trip','Trip',I.trip],['left','Left to pack',I.left],['master','Master list',I.list],['settings','Settings',I.gear]]
     .map(([k, label, icon]) => `<button data-action="tab" data-tab="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></button>`).join('');
 }
 
@@ -114,6 +121,7 @@ function bannerView() {
 
 /* Redraw after a change from another device without losing what is being typed here. */
 function refresh() {
+  if (ui.check) refreshCheck();
   const el = document.activeElement, typing = app.contains(el) && el.matches('input,textarea,select');
   const inputs = () => [...app.querySelectorAll('.main input:not([type=file]),.main textarea')];
   const key = x => [x.dataset.input, x.dataset.id, x.form && x.form.dataset.form, x.name].join('|');
@@ -149,6 +157,7 @@ const I = {
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   remove:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
   trip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg>',
+  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l1.5 1.5L8.5 5M12 6.5h8M12 12.5h8M12 18.5h8"/><circle cx="6" cy="12.5" r="1.6"/><circle cx="6" cy="18.5" r="1.6"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',

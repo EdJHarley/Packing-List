@@ -28,7 +28,7 @@ function bulkRow(it) {
     <td class="bname"><input class="input" data-input="bname" data-id="${it.id}" value="${name}" maxlength="200" enterkeyhint="next" autocomplete="off" aria-label="Name"></td>
     <td class="bcats">${open ? `<div class="chips" role="group" aria-label="Categories of ${name}">${S.categories.map(c => `<button class="chip" style="${cc(c.id)}" data-action="bcat" data-id="${it.id}" data-cat="${c.id}" aria-pressed="${it.cats.includes(c.id)}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}
         <button class="btn small" data-action="bcats" data-id="${it.id}">Done</button></div>`
-      : `<button class="bopen" data-action="bcats" data-id="${it.id}" aria-label="Change categories of ${name}: ${esc(cats.map(catName).join(', ')) || 'none'}">${cats.map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') || '<span class="muted">No category</span>'}</button>`}</td>
+      : `<button class="bopen" data-action="bcats" data-id="${it.id}" aria-label="Change categories of ${name}: ${esc(cats.map(catName).join(', ')) || 'Uncategorised'}">${cats.map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') || '<span class="muted">Uncategorised</span>'}</button>`}</td>
     <td class="bess"><button class="bcheck" data-action="bess" data-id="${it.id}" aria-pressed="${!!it.essential}" aria-label="Essential: ${name}"><span class="box">${I.check}</span><span class="esstext">Essential</span></button></td>
     <td class="bqty"><span><select class="input" data-input="brule" data-id="${it.id}" aria-label="How many ${name}">${S.rules.map(r => `<option value="${r.id}" ${r === rule ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>${rule.kind === 'fixed' ? `<input class="input num" type="number" inputmode="numeric" min="1" max="99" data-input="bamount" data-id="${it.id}" value="${it.amount ?? rule.amount}" aria-label="Usual amount of ${name}">` : ''}</span></td>
     <td class="bmore"><button class="iconbtn" data-action="edititem" data-id="${it.id}" aria-label="More about ${name}">${I.chev}</button></td></tr>`;
@@ -122,16 +122,19 @@ function bulkSave() {
   });
 }
 
-function bulkDelete() {
-  const gone = picked(), ids = gone.map(it => it.id), ticks = trips().map(t => [t.id, ids.filter(id => t.states[id]).map(id => [id, t.states[id]])]);
+/* Also used by the item pop-up. Undo puts items back in their places, with their ticks on every trip. */
+function deleteItems(ids, message) {
+  const gone = S.items.map((it, i) => [it, i]).filter(([it]) => ids.includes(it.id)), ticks = trips().map(t => [t.id, ids.filter(id => t.states[id]).map(id => [id, t.states[id]])]);
   S.items = S.items.filter(it => !ids.includes(it.id)); trips().forEach(t => ids.forEach(id => { delete t.states[id]; }));
-  ui.bsel = []; save(); closeModal(); render();
-  toast(`${plural(gone.length, 'item')} deleted`, () => {
-    S.items.push(...gone.filter(it => !itemById(it.id)));
+  save(); closeModal(); render();
+  toast(message, () => {
+    gone.forEach(([it, i]) => { if (!itemById(it.id)) S.items.splice(i, 0, it); });
     ticks.forEach(([id, states]) => { const t = trips().find(x => x.id === id); if (t) states.forEach(([k, s]) => { t.states[k] = s; }); });
     save(); render();
   });
 }
+
+function bulkDelete() { const ids = picked().map(it => it.id); ui.bsel = []; deleteItems(ids, `${plural(ids.length, 'item')} deleted`); }
 
 const setRule = (it, id) => { if (ruleOf(it).id !== id) setAmount(it); it.rule = id; };
 

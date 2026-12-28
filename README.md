@@ -15,6 +15,16 @@ A packing list site. Anyone can sign in with Google and gets their own private l
 
 **If Claude can't reach GitHub:** Claude gives you a zip instead. Unzip it, choose **Add file > Upload files** on this page, drag in everything from the unzipped folder, then choose **Commit changes**.
 
+## On an iPhone
+
+In Safari, open the site, tap **Share**, then **Add to Home Screen**. Open it from there and sign in once more, because the app doesn't share Safari's sign-in. It picks up new versions by itself when you come back to it, or when you close and reopen it.
+
+## Backing up your lists
+
+On the site, open **Settings > General** and choose **Download backup**. You get one file with your master list, categories, quantities, trips and trip templates. In the iPhone app, pick **Save to Files**.
+
+To bring it back, choose **Restore from backup** and pick the file. You see what will change before anything does, and can go back afterwards on the same device until you sign out. Only the site can read the file, so use **Download as Excel** if you want to edit your list in a spreadsheet.
+
 ## Things you can change yourself
 
 Open the file here, choose the pencil icon, edit, then **Commit changes**.

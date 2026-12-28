@@ -56,8 +56,8 @@ function groupItems(list, keysOf) {
   list.forEach(it => { const keys = keysOf(it); (keys.length ? keys : ['_none']).forEach(k => (groups[k] ||= []).push(it)); });
   return ['_ess', ...S.categories.map(c => c.id), '_none'].filter(k => groups[k]).map(k => [k, groups[k]]);
 }
-const groupName = k => k === '_ess' ? 'Essentials' : catName(k);
-const groupStyle = k => k === '_ess' ? '--cc:var(--green)' : cc(k);
+const groupName = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
+const groupStyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
 const MFOLD_KEY = LOOK_KEY + '-master';
 const mfold = read(MFOLD_KEY) || {}; // groups folded on the Items tab, separately on each device
 
@@ -71,7 +71,7 @@ function masterRow(it, k) {
 function editModal() {
   const e = ui.edit;
   return `<form data-form="item" autocomplete="off">
-    <h2>${e.id ? 'Edit item' : 'Add item'}</h2>
+    <h2>${e.id ? 'Edit item' : e.from ? 'Move to master list' : 'Add item'}</h2>
     <div class="field"><label for="ename">Name</label><input class="input" id="ename" name="name" value="${esc(e.name)}" required></div>
     <div class="field"><label for="enote">Note</label><input class="input" id="enote" name="note" value="${esc(e.note)}" placeholder="Optional, e.g. check expiry date"></div>
     <button type="button" class="switch" data-action="eess" aria-pressed="${e.essential}"><span class="knob"></span><span>Essential<small>On every trip, whatever categories you pick</small></span></button>
@@ -80,11 +80,11 @@ function editModal() {
     </div></div>
     <div class="field"><span class="label">Categories</span><div class="chips">
       ${S.categories.map(c => `<button type="button" class="chip" style="${cc(c.id)}" data-action="ecat" data-cat="${c.id}" aria-pressed="${e.cats.includes(c.id)}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}
-    </div><div class="quickadd"><input class="input" name="newcat" form="newcat" value="${esc(e.newcat)}" maxlength="60" placeholder="New category" aria-label="New category name"><button class="btn" form="newcat">Add</button></div></div>
+    </div>${!e.cats.length && !e.essential ? '<p class="nocat"><b>Uncategorised.</b> It shows on every trip until you pick a category.</p>' : ''}<div class="quickadd"><input class="input" name="newcat" form="newcat" value="${esc(e.newcat)}" maxlength="60" placeholder="New category" aria-label="New category name"><button class="btn" form="newcat">Add</button></div></div>
     <div class="actions">
       ${e.id ? `<button type="button" class="btn danger left${ui.confirmDelete ? ' solid' : ''}" data-action="delitem">${ui.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>` : ''}
       <button type="button" class="btn quiet" data-action="closemodal">Cancel</button>
-      <button class="btn primary">${e.id ? 'Save changes' : 'Add item'}</button>
+      <button class="btn primary">${e.id ? 'Save changes' : e.from ? 'Move item' : 'Add item'}</button>
     </div></form><form id="newcat" data-form="itemcat" autocomplete="off"></form>`; // its own form, so Enter adds the category and doesn't save the item
 }
 
@@ -133,7 +133,7 @@ Object.assign(onClick, {
   },
   delitem() {
     if (!ui.confirmDelete) { ui.confirmDelete = true; rerenderEdit(); return; }
-    const name = ui.edit.name; S.items = S.items.filter(i => i.id !== ui.edit.id); trips().forEach(t => { delete t.states[ui.edit.id]; }); save(); closeModal(); render(); toast(`${name} deleted`);
+    const { id } = ui.edit; deleteItems([id], `${(itemById(id) || ui.edit).name} deleted`);
   },
 });
 
@@ -144,10 +144,14 @@ Object.assign(onSubmit, {
     if (!e2.id && e2.sure !== name) { keepEdit(); if (askDuplicate(name)) return; }
     if (!addItemCat()) return; // a category typed but not yet added counts too
     const data = { name, note: v('note').trim(), rule: e2.rule, essential: e2.essential, cats: e2.cats };
+    if (e2.from) { // was only on one trip, see extras.js
+      const it = setAmount({ id: uid(), ...data }, ownAmount(e2)); S.items.push(it); const undo = replaceExtra(e2.from, it);
+      ui.focusId = it.id; save(); closeModal(); render(); toast(`${name} is now on your master list`, undo); return;
+    }
     const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
     if (existing) setAmount(Object.assign(existing, data), ownAmount(e2));
     else S.items.push(setAmount({ id: uid(), ...data }, ownAmount(e2)));
-    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added`);
+    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added${e2.cats.length || e2.essential ? '' : ' under Uncategorised'}`);
   },
 });
 
