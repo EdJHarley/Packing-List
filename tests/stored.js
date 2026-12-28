@@ -21,3 +21,10 @@ for (const file of fs.readdirSync(path.join(__dirname, 'saved')).sort()) {
   assert.deepEqual(sent.filter(([p]) => at(p) !== undefined), edits); assert(sent.every(([, v]) => v !== undefined), 'an edit deletes something');
   console.log('ok   lists saved by version', file.replace('.json', ''));
 }
+
+/* No trips at all is saved as trip.id 'none'. It must stay that way, but never hide a trip that is there. */
+const empty = { items: {}, categories: {}, rules: {}, trip: { id: 'none', name: '', nights: 3, cats: [] }, packing: {} }, back = d => plain(toDoc(fromDoc(plain(d))));
+assert.deepEqual([back(empty).trip, back(empty).packing], [empty.trip, {}]);
+const trip = { name: 'Oslo', nights: 2, cats: [], at: 5, states: {}, extras: {} };
+assert.equal(fromDoc({ ...empty, packing: { t1: trip } }).trip.name, 'Oslo');
+console.log('ok   no trips');
