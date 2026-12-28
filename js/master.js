@@ -45,8 +45,9 @@ function masterList() {
   const groups = groupItems(list, it => ui.mfilter ? [ui.mfilter] : [...(it.essential ? ['_ess'] : []), ...itemCats(it)]);
   return groups.map(([k, items]) => {
     const shut = !!mfold[k] && !ui.search.trim() && !ui.mfilter; // a search or filter always shows what it finds
-    return `<section class="group sheet" aria-label="${esc(groupName(k))}"><button class="ghead mhead" style="${groupStyle(k)}" data-action="mfold" data-g="${k}" aria-expanded="${!shut}">
-      <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(groupName(k))}</h3><span class="gc num">${items.length}</span></span></span></button>${shut ? '' : items.map(it => masterRow(it, k)).join('')}</section>`;
+    return `<section class="group sheet" aria-label="${esc(groupName(k))}"><div class="gtop"><button class="ghead mhead" style="${groupStyle(k)}" data-action="mfold" data-g="${k}" aria-expanded="${!shut}">
+      <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(groupName(k))}</h3><span class="gc num">${items.length}</span></span></span></button>
+      <button class="nn gadd" data-action="additem" data-g="${k}" aria-label="Add an item to ${esc(groupName(k))}">${I.plus}</button></div>${shut ? '' : items.map(it => masterRow(it, k)).join('')}</section>`;
   }).join('');
 }
 
@@ -121,7 +122,10 @@ function addItemCat() {
 Object.assign(onClick, {
   mtab(t) { ui.mtab = t.dataset.m; ui.tab = 'master'; render(); refocus(t); },
   mfold(t) { const g = t.dataset.g; mfold[g] = !mfold[g]; write(MFOLD_KEY, mfold); document.getElementById('mlist').innerHTML = masterBody(); app.querySelector(`.mhead[data-g="${g}"]`).focus({ preventScroll: true }); },
-  additem() { ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: ui.mfilter === '_ess', cats: ui.mfilter && !ui.mfilter.startsWith('_') ? [ui.mfilter] : [] }; openModal(editModal()); },
+  additem(t) { // the + on a category heading starts it in that category, the one at the top in the category filtered by
+    const g = t?.dataset.g || ui.mfilter;
+    ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: g === '_ess', cats: g && !g.startsWith('_') ? [g] : [] }; openModal(editModal());
+  },
   edititem(t, id) { const it = S.items.find(i => i.id === id); ui.edit = { ...it, cats: [...it.cats] }; openModal(editModal()); },
   tripitem(t, id) { ui.focusId = null; onClick.edititem(t, id); ui.edit.onTrip = true; setModal(editModal()); }, // the pencil on the Trip and Left to pack pages
   ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },

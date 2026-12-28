@@ -344,6 +344,19 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await tab(p, 'left'); await row(p, 'Jeans').locator('.rowedit').tap(); for (const c of ['Clothes', 'Tech', 'Camping']) await p.locator(`.modal [data-action=ecat] >> text="${c}"`).tap(); await p.locator('.modal .actions .primary').tap(); assert.equal(await row(p, 'Jeans').count(), 0); assert.match(await p.textContent('.toast'), /left this trip/);
       await tab(p, 'master'); await p.locator('.mrow:has-text("Jeans")').first().tap(); assert.equal(await p.inputValue('#ename'), 'Jeans');
     }],
+    ['add an item from a category heading, on phones', async () => {
+      await open({ width: 1280, height: 800 }); await tab(p, 'master'); assert.equal(await p.locator('.gadd').first().isVisible(), false);
+      await open({ width: 402, height: 874 }, 'light', { hasTouch: true, isMobile: true }); await tab(p, 'master'); const group = n => p.locator(`.group:has(h3:text-is("${n}"))`), y = () => p.evaluate(() => scrollY), got = name => p.evaluate(n => { const i = S.items.find(x => x.name === n); return i && [i.essential, i.cats.map(catName).join()]; }, name);
+      const add = async (g, name) => { await group(g).locator('.gadd').tap(); await p.fill('#ename', name); await p.locator('.modal .actions .primary').tap(); };
+      const size = await group('Beach').locator('.gadd').boundingBox(); assert(size.width >= 44 && size.height >= 40, 'big enough to tap');
+      await group('Beach').locator('.mrow').nth(1).evaluate(r => window.scrollTo(0, r.getBoundingClientRect().top + scrollY - 40)); const at = await y(), rows = await group('Beach').locator('.mrow').count(); assert(at > 200); await shot('iphone-headingadd');
+      await group('Beach').locator('.gadd').tap(); assert.equal(await p.locator('.modal .chip[aria-pressed=true]').textContent(), 'Beach'); await p.waitForTimeout(250); await shot('iphone-headingadd-popup'); await p.fill('#ename', 'Quoits'); await p.locator('.modal .actions .primary').tap();
+      assert.deepEqual(await got('Quoits'), [false, 'Beach']); assert.equal(await group('Beach').locator('.mrow').count(), rows + 1); assert.equal(await y(), at, 'the page stays where it was'); // and it didn't fold
+      await add('Beach', 'Quoit'); await p.locator('[data-action=dupadd]').tap(); assert.deepEqual(await got('Quoit'), [false, 'Beach']); assert.equal(await y(), at);
+      await add('Essentials', 'Zither'); assert.deepEqual(await got('Zither'), [true, '']);
+      await p.evaluate(() => { S.items.push({ id: 'loose', name: 'Xylophone', note: '', rule: plainRule().id, essential: false, cats: [] }); save(); render(); }); await add('Uncategorised', 'Yoyo'); assert.deepEqual(await got('Yoyo'), [false, '']);
+      await group('Beach').locator('.mhead').tap(); assert.equal(await group('Beach').locator('.mrow').count(), 0); await add('Beach', 'Windbreak pegs'); if (await p.locator('[data-action=dupadd]').count()) await p.locator('[data-action=dupadd]').tap(); assert.deepEqual(await got('Windbreak pegs'), [false, 'Beach']); assert.equal(await group('Beach').locator('.mrow').count(), 0); await fits('master list');
+    }],
     ['the page stays still behind a pop-up', async () => {
       await open({ width: 402, height: 874 }, 'light', { hasTouch: true, isMobile: true }); await p.evaluate(() => window.scrollTo(0, 200)); const cdp = await p.context().newCDPSession(p), y = () => p.evaluate(() => scrollY);
       const swipe = async (x, from, to) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: from }] }); for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: from + (to - from) * i / 10 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(150); };

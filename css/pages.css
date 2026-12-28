@@ -175,6 +175,7 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 .toolbar select.input{flex:0 1 150px}
 @media (min-width:600px){.toolbar select.input{flex-basis:190px}}
 .ghead.mhead{grid-template-columns:minmax(0,1fr)}
+.gadd{display:none} /* phones only, see phone.css */
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:2px 12px;width:100%;text-align:left;border:0;background:none;padding:9px var(--gutter);min-height:var(--row-h);overflow-wrap:anywhere}
 @media (hover:hover){.mrow:hover{background:var(--sunk)}}
 .mrow:focus-visible,.pick:focus-visible{outline-offset:-3px;border-radius:var(--sheet)}
