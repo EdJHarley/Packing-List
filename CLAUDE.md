@@ -13,6 +13,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Bulk edit table on the Master list page | `js/bulk.js` |
 | Asking before adding an item that looks like one already there | `js/duplicates.js` |
 | Excel, CSV and text import, download | `js/import.js` (file format itself: `js/xlsx.js`) |
+| Backup file and restoring it | `js/backup.js` |
 | Settings tabs, General tab, reset, sharing, deleting an account | `js/settings.js` |
 | Copying the owner's master list (the template) | `js/template.js`, and the sharing side in `js/sync.js` |
 | Categories | `js/categories.js` |
@@ -31,7 +32,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 - An item with no category is Uncategorised and on every trip, like an essential, so it can't be missed. Trips have no dates and no finished state: the owner deletes them.
 - Put text into HTML with `esc()`. After changing `S`, call `save()` then `render()`.
 - There can be several trips: `S.trip` is the open one, `S.others` the rest, `trips()` all of them. Deleting an item or category must clear it from all of them.
-- A new field on items, categories, rules or a trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists.
+- A new field on items, categories, rules or a trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists. Add it to `SHAPE` in `js/backup.js` too, or backups stop working; `npm run ui` checks that.
 - Updating the site must never change lists people have already saved. Never rename, remove or reuse a stored field, never add code that rewrites records when the site opens, and never edit `tests/saved/` to make a check pass.
 - Strangers use this site. Never loosen `firestore.rules`: one record per person, readable only by them. The one exception, which the owner asked for, is `shared/template`: their items, categories and rules, never trips. Their address is in the database at `site/owner`, not in this repository. A new top-level field in the stored record must be added there too, before the site that writes it goes live.
 - `firestore.rules` changes only take effect when the owner pastes them into the Firebase console. Say so clearly, and avoid needing it.

@@ -182,9 +182,18 @@ function workbook(items) {
   ]);
 }
 
-function download(name, blob) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+/* Saves a file, then says so. In the iPhone Home Screen app an ordinary download opens a page with no way back,
+   so there the file goes to the iPhone's own save sheet instead, which has Save to Files. */
+function download(name, blob, saved) {
+  const file = new File([blob], name, { type: blob.type });
+  if (isIPhone && isApp && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).then(() => toast(saved), err => { if (err.name !== 'AbortError') { console.error(err); toast("Couldn't save the file. Try again."); } });
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 120000); // iPhones ask first, and need the file until the answer
+  toast(saved);
 }
 
 Object.assign(onClick, {
@@ -202,10 +211,9 @@ Object.assign(onClick, {
       <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmreplace">Replace list</button></div>`);
   },
   confirmreplace() { applyImport(true); },
-  template() { download('packing-list-template.xlsx', workbook([['Passport', 'Documents; Hand luggage', plainRule().name, 'No', 'Check expiry date'], ['Socks', 'Clothes', (S.rules.find(r => r.kind === 'nights') || plainRule()).name, 'Yes', ''], ['Sun cream', 'Toiletries; Beach', plainRule().name, 'No', '']])); },
+  template() { download('packing-list-template.xlsx', workbook([['Passport', 'Documents; Hand luggage', plainRule().name, 'No', 'Check expiry date'], ['Socks', 'Clothes', (S.rules.find(r => r.kind === 'nights') || plainRule()).name, 'Yes', ''], ['Sun cream', 'Toiletries; Beach', plainRule().name, 'No', '']]), 'Template downloaded'); },
   export() {
-    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleText(it), it.essential ? 'Yes' : 'No', it.note])));
-    toast('Master list downloaded');
+    download('packing-master-list.xlsx', workbook([...S.items].sort(byName).map(it => [it.name, itemCats(it).map(catName).join('; '), ruleText(it), it.essential ? 'Yes' : 'No', it.note])), 'Master list downloaded');
   },
 });
 

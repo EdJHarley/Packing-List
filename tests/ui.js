@@ -8,7 +8,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
   };
   const fits = async what => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(over <= 0, `${what} is ${over}px too wide`); };
   const shot = async name => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
-  const upload = (name, buffer) => p.setInputFiles('input[type=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
+  const upload = (name, buffer) => p.setInputFiles('input[data-input=file]', { name, mimeType: '', buffer: Buffer.from(buffer) });
   const save = async action => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`[data-action=${action}]`)]); const f = path.join(SHOTS || os.tmpdir(), d.suggestedFilename()); await d.saveAs(f); return f; };
   const items = () => p.evaluate(() => S.items.map(({ at, id, ...it }) => ({ ...it, cats: it.cats.map(catName).sort(), rule: ruleOf(it).name })).sort(byName));
   const sizes = { iphone16pro: [{ width: 402, height: 874 }], phone: [{ width: 390, height: 844 }], small: [{ width: 320, height: 600 }], desktop: [{ width: 1280, height: 800 }], dark: [{ width: 390, height: 844 }, 'dark'] };
@@ -223,6 +223,43 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
         await settings(p, 'general'); assert.equal(await p.locator('h2:text-is("Add to your Home Screen")').count(), app ? 0 : 1); if (!app) await shot('iphone-addhome');
       }
       const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'); for (const [, f] of html.matchAll(/apple-touch-(?:icon|startup-image)" href="([^"]+)"/g)) assert(fs.existsSync(path.join(SITE, f)), f);
+    }],
+    ['backup: everything comes back, on another device too, and can be undone', async () => {
+      await open({ width: 402, height: 874 }); const all = () => p.evaluate(() => JSON.stringify(PackingSync.toDoc(S))), file = (body, name = 'b.json') => p.setInputFiles('[data-input=backupfile]', { name, mimeType: 'application/json', buffer: Buffer.from(body) });
+      await tab(p, 'trip'); await row(p, 'Passport').locator('.tick.packed').click(); await p.evaluate(() => { S.items[0].amount = 4; S.trip.name = 'Rome <b>é</b>'; st(S.items[1].id).qty = 7; save(); });
+      await settings(p, 'general'); await shot('iphone-backup'); await fits('backup'); const was = await all(), text = fs.readFileSync(await save('backup'), 'utf8'); assert.deepEqual(JSON.parse(text).lists, JSON.parse(was)); assert(!/@/.test(text));
+      await p.evaluate(() => { S.items.splice(0, 3); S.items.push({ id: 'extra1', name: 'Kite', note: '', rule: 'one', essential: true, cats: [] }); S.trip = newTrip({ name: 'Oslo', nights: 2, cats: [] }); save(); render(); }); const later = await all();
+      await file(text); await p.waitForSelector('text=Restore this backup?'); const said = await p.textContent('.modal'); assert(said.includes('1 item will be removed: Kite') && said.includes('1 trip will be removed: Oslo') && said.includes('Rome <b>é</b>')); await shot('iphone-restore'); await fits('restore'); assert.equal(await all(), later);
+      await p.click('.modal .quiet'); assert.equal(await all(), later); await file(text); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), was); await p.click('[data-action=undo]'); assert.equal(await all(), later); assert.equal(await p.locator('[data-action=gobackrestore]').count(), 0);
+      await file(text); await p.click('[data-action=confirmrestore]'); await p.reload(); await settings(p, 'general'); assert.equal(await all(), was); await p.click('[data-action=gobackrestore]'); await p.waitForSelector('text=Go back to before'); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), later);
+      await open({ width: 1280, height: 800 }); await settings(p, 'general'); await shot('desktop-backup'); await file(text); await p.waitForSelector('text=Restore this backup?'); await shot('desktop-restore'); await p.click('[data-action=confirmrestore]'); assert.equal(await all(), was);
+    }],
+    ['iPhone app: files go to the save sheet, not a download that leaves the app', async () => {
+      const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.7 Mobile/15E148 Safari/604.1';
+      for (const app of [true, false]) {
+        const c = await browser.newContext({ userAgent: ua, viewport: { width: 402, height: 874 } }); await route(c);
+        await c.addInitScript(app => { window.shared = []; if (app) Object.defineProperty(navigator, 'standalone', { value: true }); navigator.canShare = () => true; navigator.share = async d => { if (window.cancel) throw new DOMException('', 'AbortError'); window.shared.push([d.files[0].name, await d.files[0].text()]); }; }, app);
+        p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); let downloads = 0; p.on('download', () => downloads++); await p.goto('file://' + path.join(SITE, 'index.html')); await p.click('[data-action=signin]'); await settings(p, 'general');
+        if (!app) { await save('backup'); assert.equal(await p.evaluate(() => shared.length), 0); continue; }
+        await p.evaluate(() => { cancel = true; }); await p.click('[data-action=backup]'); await p.waitForTimeout(200); assert.equal(await p.locator('.toast').count(), 0);
+        await p.evaluate(() => { cancel = false; }); await p.click('[data-action=backup]'); await p.waitForSelector('.toast:has-text("Backup saved")'); const [name, text] = await p.evaluate(() => shared[0]); assert.match(name, /^packing-backup-\d{4}-\d\d-\d\d\.json$/); assert.equal(JSON.parse(text).app, 'packing-list');
+        await p.click('[data-action=export]'); await p.waitForSelector('.toast:has-text("Master list downloaded")'); assert.equal(await p.evaluate(() => shared[1][0]), 'packing-master-list.xlsx'); assert.equal(downloads, 0);
+      }
+    }],
+    ['backups made from lists saved by every earlier version open', async () => {
+      const dir = path.join(__dirname, 'saved'); for (const f of fs.readdirSync(dir)) await p.evaluate(([lists]) => {
+        const S2 = readBackup(JSON.stringify({ app: 'packing-list', saved: '2026-12-28T10:00:00Z', site: '2026-12-28', lists })).state, direct = PackingSync.fromDoc(lists);
+        if (JSON.stringify(PackingSync.toDoc(S2)) !== JSON.stringify(PackingSync.toDoc(direct))) throw new Error('changed');
+        const mine = S; S = direct; try { makeBackup(); } finally { S = mine; }
+      }, [JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))]);
+    }],
+    ['files that are not a good backup change nothing', async () => {
+      const before = await p.evaluate(() => JSON.stringify(S)), good = await p.evaluate(() => makeBackup()), G = change => { const o = JSON.parse(good); change(o); return JSON.stringify(o); }, first = o => Object.values(o.lists.items)[0];
+      const danger = '"><img src=x onerror=alert(1)>', cases = [['hello', "isn't a backup"], ['null', "isn't a backup"], ['[]', "isn't a backup"], ['{"app":"packing-list"}', "isn't a backup"], [good.slice(0, -40), "isn't a backup"], [G(o => { o.site = '2099-01-01'; }), 'newer version'],
+        ...[o => { delete o.site; }, o => { o.saved = 'x'; }, o => { delete o.lists.items; }, o => { o.lists.items = []; }, o => { o.lists.items[danger] = first(o); }, o => { o.lists.items.constructor = first(o); }, o => { o.lists.items.i = null; }, o => { first(o).name = { a: 1 }; }, o => { first(o).cats = 'x'; }, o => { first(o).cats = [danger]; }, o => { first(o).amount = -1; }, o => { o.lists.trip.id = danger; }, o => { o.lists.trip.nights = '3'; }, o => { o.lists.categories.zz = { name: 'x', color: danger, pos: 1 }; }, o => { Object.values(o.lists.rules)[0].kind = 'other'; }].map(c => [G(c), 'damaged']),
+        [good.replace('"items": {', '"items": { "__proto__": {"name":"x"},'), 'damaged'], [G(o => { first(o).note = 'x'.repeat(1.1e6); }), 'too large']];
+      for (const [body, message] of cases) { await p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; }); await p.setInputFiles('[data-input=backupfile]', { name: 'b.json', mimeType: '', buffer: Buffer.from(body) }); await p.waitForSelector(`.toast:has-text("${message}")`, { timeout: 4000 }).catch(() => { throw new Error(`${message}: ${body.slice(0, 80)}`); }); assert.equal(await p.locator('.modal').count(), 0); }
+      assert.equal(await p.evaluate(() => JSON.stringify(S)), before);
     }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);

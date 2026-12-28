@@ -97,6 +97,13 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), { 
       G2 = await device('older@example.com'); await G2.click('.tripbtn:has-text("Rome")'); await G2.waitForFunction(() => S.trip.nights === 5 && S.trip.cats.join() === 'c1,_none'); assert.equal(await G2.locator('.tripbtn:not(.new)').count(), 2);
       assert.deepEqual(await G2.evaluate(() => [S.trip.states.i1.packed, S.trip.states.i1.qty, S.trip.states.i2.nn, S.trip.extras[0].name]), [true, 4, true, 'Guidebook']);
     }],
+    ['restoring a backup reaches the other device, survives a reload, and signing out forgets the way back', async () => {
+      const text = await G.evaluate(() => makeBackup()), lists = p => p.evaluate(() => JSON.stringify(PackingSync.toDoc(S))), sorted = async p => { const sort = v => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort(v[k])])) : v; return sort(JSON.parse(await lists(p))); }, was = await sorted(G);
+      await G.click('[data-action=deltrip]'); await G.click('[data-action=confirmdeltrip]'); await importText(G, 'Kite'); await G2.waitForFunction(() => S.items.some(i => i.name === 'Kite') && trips().length === 1);
+      await settings(G, 'general'); await G.setInputFiles('[data-input=backupfile]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(text) }); await G.click('[data-action=confirmrestore]');
+      await G2.waitForFunction(() => trips().length === 2 && !S.items.some(i => i.name === 'Kite')); assert.deepEqual(await sorted(G2), was); await G.waitForSelector('text=Everything is synced.'); await G.reload(); await G.waitForSelector('.main'); assert.deepEqual(await sorted(G), was);
+      await settings(G, 'general'); assert.equal(await G.locator('[data-action=gobackrestore]').count(), 1); await Promise.all([G.waitForEvent('load'), G.click('[data-action=signout]')]); await G.waitForSelector('[data-action=signin]'); assert.equal(await G.evaluate(() => localStorage.getItem('packing-before-restore')), null);
+    }],
     ['no template is offered until the owner is set up', async () => { await tab(F, 'master'); assert.equal(await F.locator('[data-action=copytemplate]').count(), 0); }],
     ["naming the owner shares their master list, not their trips, and leaves their record alone", async () => {
       await settings(A, 'general'); await A.waitForSelector('text=Everything is synced.'); const before = await recordWith('Jumper');

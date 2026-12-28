@@ -37,7 +37,7 @@ const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
 const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '', template: '' }; // template: see onTemplate in sync.js
 
-const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null, check: null };
+const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, deltrip: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null, check: null, restore: null };
 
 /* Everything the master list is made of, for Undo */
 const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip, others: S.others });

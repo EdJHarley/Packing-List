@@ -13,7 +13,7 @@ function openModal(html) {
 
 function setModal(html) { const m = modalRoot.querySelector('.modal'); if (m) m.innerHTML = html; }
 
-function closeModal() { modalRoot.innerHTML = ''; ui.edit = ui.nt = ui.deltrip = ui.rule = ui.catItems = ui.reset = ui.check = null; ui.confirmDelete = false; if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); }
+function closeModal() { modalRoot.innerHTML = ''; ui.edit = ui.nt = ui.deltrip = ui.rule = ui.catItems = ui.reset = ui.check = ui.restore = null; ui.confirmDelete = false; if (lastFocus && document.contains(lastFocus)) lastFocus.focus(); }
 
 let toastTimer;
 
