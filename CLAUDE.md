@@ -10,6 +10,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Trip page: packing, ticks, adding, switching and deleting trips | `js/trip.js` |
 | Master list page, item editor | `js/master.js` |
 | Bulk edit table on the Master list page | `js/bulk.js` |
+| Asking before adding an item that looks like one already there | `js/duplicates.js` |
 | Excel, CSV and text import, download | `js/import.js` (file format itself: `js/xlsx.js`) |
 | Settings tabs, General tab, reset, sharing, deleting an account | `js/settings.js` |
 | Copying the owner's master list (the template) | `js/template.js`, and the sharing side in `js/sync.js` |

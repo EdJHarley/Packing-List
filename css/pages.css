@@ -98,8 +98,6 @@
 .quickadd{display:flex;gap:8px;margin-top:22px}
 .quickadd .input{flex:1;min-width:0}
 .field .quickadd{margin-top:4px}
-.amount{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
-.amount small{display:block;color:var(--muted);font-size:14px;line-height:1.35}
 .quickadd-note{font-size:14px;line-height:1.45;color:var(--muted);margin:8px 0 0;max-width:62ch}
 .nnsec{margin-top:26px}
 .nnsec summary{cursor:pointer;min-height:44px;font-weight:550;list-style:none;display:flex;align-items:center;gap:8px}
@@ -168,6 +166,8 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 :is(.pick,.bcheck) .box svg{width:17px;height:17px;opacity:0}
 :is(.pick,.bcheck):not([aria-pressed="false"]) .box{background:var(--blue);border-color:var(--blue)}
 :is(.pick,.bcheck)[aria-pressed="true"] .box svg{opacity:1}
+.dups{display:grid;gap:12px;background:var(--sunk);border-radius:var(--radius);padding:14px 16px;margin-bottom:8px;overflow-wrap:anywhere}
+.dups .muted{margin:0}
 .pick.new{color:var(--blue);font-weight:600}
 .pair{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:end}
 @media (min-width:600px){.rules.three{grid-template-columns:repeat(3,1fr)}}
@@ -201,6 +201,16 @@ table.preview th{font-weight:550;padding-top:14px}
 .rules button:hover{background:var(--blue-tint)}
 .rules button[aria-pressed="true"]{background:var(--blue);color:var(--on-color)}
 .rules button[aria-pressed="true"] small{color:inherit}
+.rulebox{position:relative;display:flex;flex-direction:column;background:var(--sunk);border-radius:var(--radius)}
+.rulebox .rulepick{background:none;padding-bottom:2px;min-height:0;position:static}
+.rulebox .rulepick::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}
+.rulebox .rulepick:focus-visible{outline:none}
+.rulebox .rulepick:focus-visible::after{outline:2px solid var(--blue);outline-offset:2px}
+.rulebox:hover{background:var(--blue-tint)}
+.rulebox:has(.rulepick[aria-pressed="true"]){background:var(--blue)}
+.rulebox .stepper{position:relative;z-index:1;align-self:flex-start;margin:2px 12px 10px;background:var(--surface);color:var(--ink)}
+.rulebox .stepper button{width:38px;min-height:38px;padding:0;text-align:center;background:none;font-weight:400}
+.rulebox .stepper button:hover:not(:disabled){background:var(--blue-tint)}
 
 /* ---------- bulk edit ---------- */
 /* Phones show each item as a block: name, then categories, then quantity and essential. Wide screens show a table. */

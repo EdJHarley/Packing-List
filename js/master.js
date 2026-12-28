@@ -54,8 +54,8 @@ function editModal() {
     <div class="field"><label for="enote">Note</label><input class="input" id="enote" name="note" value="${esc(e.note)}" placeholder="Optional, e.g. check expiry date"></div>
     <button type="button" class="switch" data-action="eess" aria-pressed="${e.essential}"><span class="knob"></span><span>Essential<small>On every trip, whatever categories you pick</small></span></button>
     <div class="field"><span class="label">How many to pack</span><div class="rules" role="group" aria-label="How many to pack">
-      ${S.rules.map(r => `<button type="button" data-action="erule" data-rule="${r.id}" aria-pressed="${ruleOf(e) === r}">${esc(r.name)}<small>${describeRule(ruleOf(e) === r && e.amount ? { ...r, amount: e.amount } : r)}</small></button>`).join('')}
-    </div>${amountPicker(e)}</div>
+      ${S.rules.map(r => ruleBox(r, e)).join('')}
+    </div></div>
     <div class="field"><span class="label">Categories</span><div class="chips">
       ${S.categories.map(c => `<button type="button" class="chip" style="${cc(c.id)}" data-action="ecat" data-cat="${c.id}" aria-pressed="${e.cats.includes(c.id)}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}
     </div><div class="quickadd"><input class="input" name="newcat" form="newcat" value="${esc(e.newcat)}" maxlength="60" placeholder="New category" aria-label="New category name"><button class="btn" form="newcat">Add</button></div></div>
@@ -66,21 +66,23 @@ function editModal() {
     </div></form><form id="newcat" data-form="itemcat" autocomplete="off"></form>`; // its own form, so Enter adds the category and doesn't save the item
 }
 
-/* For "Set number" rules such as Choose each trip: the amount this item starts at on every trip */
-function amountPicker(e) {
-  if (ruleOf(e).kind !== 'fixed') return '';
-  const n = e.amount ?? ruleOf(e).amount;
-  return `<div class="amount"><span id="eamount">Usual amount<small>You can still change it on each trip</small></span><span class="stepper big" role="group" aria-labelledby="eamount">
-    <button type="button" data-action="eamount" data-d="-1" aria-label="Fewer" ${n <= 1 ? 'disabled' : ''}>−</button><span class="val num" aria-live="polite">${n}</span>
-    <button type="button" data-action="eamount" data-d="1" aria-label="More" ${n >= 99 ? 'disabled' : ''}>+</button></span></div>`;
+/* One choice under "How many to pack". "Set number" rules such as Choose each trip also hold − and + for the amount this
+   item starts at on every trip. The name button is stretched over the whole box in the CSS, so buttons aren't nested. */
+function ruleBox(r, e) {
+  const on = ruleOf(e) === r, n = on && e.amount || r.amount;
+  const pick = inner => `<button type="button" class="rulepick" data-action="erule" data-rule="${r.id}" aria-pressed="${on}">${esc(r.name)}${inner}</button>`;
+  if (r.kind !== 'fixed') return pick(`<small>${describeRule(r)}</small>`);
+  const step = (d, sign, label, stop) => `<button type="button" data-action="eamount" data-rule="${r.id}" data-d="${d}" aria-label="${label}" ${stop ? 'disabled' : ''}>${sign}</button>`;
+  return `<div class="rulebox">${pick('')}<span class="stepper" role="group" aria-label="Usual amount for ${esc(r.name)}">${step(-1, '−', 'Fewer', n <= 1)}<span class="val num" aria-live="polite">${n}</span>${step(1, '+', 'More', n >= 99)}</span></div>`;
 }
 
-function rerenderEdit() {
+/* Keeps what is typed in the item pop-up while it is redrawn or swapped for a question */
+function keepEdit() {
   const form = modalRoot.querySelector('form[data-form="item"]');
   if (form) { ui.edit.name = form.elements.name.value; ui.edit.note = form.elements.note.value; }
   ui.edit.newcat = newCatInput().value;
-  setModal(editModal());
 }
+function rerenderEdit() { keepEdit(); setModal(editModal()); }
 
 const newCatInput = () => modalRoot.querySelector('[name="newcat"]');
 
@@ -100,10 +102,11 @@ Object.assign(onClick, {
   ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },
   eess() { ui.edit.essential = !ui.edit.essential; rerenderEdit(); },
   erule(t) { if (ruleOf(ui.edit).id !== t.dataset.rule) setAmount(ui.edit); ui.edit.rule = t.dataset.rule; rerenderEdit(); },
-  eamount(t) {
-    const usual = ruleOf(ui.edit).amount, n = Math.min(99, Math.max(1, (ui.edit.amount ?? usual) + Number(t.dataset.d)));
-    setAmount(ui.edit, n === usual ? 0 : n); rerenderEdit();
-    const b = d => modalRoot.querySelector(`[data-action="eamount"][data-d="${d}"]`), same = b(t.dataset.d); (same.disabled ? b(-t.dataset.d) : same).focus();
+  eamount(t) { // also picks the rule, if it wasn't yet
+    const { rule, d } = t.dataset, usual = S.rules.find(r => r.id === rule).amount, now = ruleOf(ui.edit).id === rule && ui.edit.amount || usual;
+    const n = Math.min(99, Math.max(1, now + Number(d)));
+    ui.edit.rule = rule; setAmount(ui.edit, n === usual ? 0 : n); rerenderEdit();
+    const b = d => modalRoot.querySelector(`[data-action="eamount"][data-rule="${rule}"][data-d="${d}"]`), same = b(d); (same.disabled ? b(-d) : same).focus();
   },
   delitem() {
     if (!ui.confirmDelete) { ui.confirmDelete = true; rerenderEdit(); return; }
@@ -114,7 +117,9 @@ Object.assign(onClick, {
 Object.assign(onSubmit, {
   itemcat() { if (newCatInput().value.trim() && addItemCat()) { save(); render(); rerenderEdit(); } newCatInput().focus(); },
   item(v) {
-    const e2 = ui.edit; const name = v('name').trim(); if (!name || !addItemCat()) return; // a category typed but not yet added counts too
+    const e2 = ui.edit; const name = v('name').trim(); if (!name) return;
+    if (!e2.id && e2.sure !== name) { keepEdit(); if (askDuplicate(name)) return; }
+    if (!addItemCat()) return; // a category typed but not yet added counts too
     const data = { name, note: v('note').trim(), rule: e2.rule, essential: e2.essential, cats: e2.cats };
     const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
     if (existing) setAmount(Object.assign(existing, data), ownAmount(e2));
