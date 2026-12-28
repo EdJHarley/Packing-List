@@ -25,7 +25,7 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await p.click('[data-action=doimport]'); assert.deepEqual(await items(), before);
     }],
     ['replacing a list keeps ticks on items that stay', async () => {
-      await tab(p, 'trip'); await p.click('.setup [data-cat=_all]'); await row(p, 'Passport').locator('.tick.packed').click();
+      await tab(p, 'trip'); await p.click('[data-action=catsopen]'); await p.click('.setup [data-cat=_all]'); await row(p, 'Passport').locator('.tick.packed').click();
       await tab(p, 'master'); await p.click('[data-m=import]'); await upload('new.csv', 'Item,Categories,Quantity\nPassport,Documents,\n"Tea, loose",Food,3\nMug,Food,lots');
       await p.waitForSelector('text=not recognised'); await p.click('[data-action=askreplace]'); await p.click('[data-action=confirmreplace]');
       assert.deepEqual((await items()).map(i => [i.name, i.cats.join(), i.rule]), [['Mug', 'Food', 'Just one'], ['Passport', 'Documents', 'Just one'], ['Tea, loose', 'Food', 'Always 3']]);

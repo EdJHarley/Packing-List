@@ -19,6 +19,7 @@ Read this file, then only the one or two files the change needs. Use `grep` for 
 | Who can read and write what, size limits | `firestore.rules` |
 | Pop-ups and toasts | `js/dialogs.js` |
 | Colours / shared parts / pages | `css/theme.css` / `css/layout.css` / `css/pages.css` |
+| The font (stored on the site, not fetched from Google) | `fonts/`, loaded by `css/theme.css` |
 
 ## Rules
 - Files are plain scripts sharing one global scope, loaded in the order in `index.html`. Not modules, so `index.html` also opens from a folder. A new file needs a `<script>` line before `js/start.js`, nothing else.

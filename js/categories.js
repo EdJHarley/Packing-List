@@ -4,8 +4,8 @@
 function catsView() {
   const count = id => S.items.filter(it => inCat(it, id)).length;
   const itemsBtn = (id, name) => `<button class="btn small" data-action="catitems" data-id="${id}" aria-label="Choose items in ${esc(name)}">${plural(count(id), 'item')}</button>`;
-  return `<p class="help" style="margin-top:0">Tap the item count to choose what's in a category. Tap a dot to change its colour. The order here is the order on the trip page.</p>
-    <div class="catrow fixed"><span class="swatch" style="--cc:var(--green)"><span class="dot"></span></span><span class="cname">Essentials<small>On every trip</small></span><span class="cacts">${itemsBtn('_ess', 'Essentials')}</span></div>
+  return `<p class="help">Tap the item count to choose what's in a category. Tap a dot to change its colour. The order here is the order on the trip page.</p>
+    <div class="sheet"><div class="catrow fixed"><span class="swatch" style="--cc:var(--green)"><span class="dot"></span></span><span class="cname">Essentials<small>On every trip</small></span><span class="cacts">${itemsBtn('_ess', 'Essentials')}</span></div>
     ${S.categories.map((c, i) => `<div class="catrow">
       <button class="swatch" style="${cc(c.id)}" data-action="catcolor" data-id="${c.id}" aria-label="Change colour of ${esc(c.name)}"><span class="dot"></span></button>
       <input class="input" data-input="catname" data-id="${c.id}" value="${esc(c.name)}" maxlength="60" aria-label="Category name">
@@ -13,13 +13,13 @@ function catsView() {
         <button class="iconbtn" data-action="catup" data-id="${c.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} up">${I.up}</button>
         <button class="iconbtn" data-action="catdown" data-id="${c.id}" ${i === S.categories.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(c.name)} down">${I.down}</button>
         <button class="iconbtn del" data-action="catdel" data-id="${c.id}" aria-label="Delete ${esc(c.name)}">${I.bin}</button></span>
-    </div>`).join('')}
+    </div>`).join('')}</div>
     <form class="quickadd" data-form="addcat"><input class="input" name="name" maxlength="60" placeholder="New category" aria-label="New category name" autocomplete="off"><button class="btn">Add</button></form>`;
 }
 
 function catItemsModal() {
   const id = ui.catItems.id, name = id === '_ess' ? 'Essentials' : catName(id);
-  return `<h2>Items in ${esc(name)}</h2><p class="muted" style="margin:0 0 12px;font-size:14px">Tick what belongs here. Changes save as you go.</p>
+  return `<h2>Items in ${esc(name)}</h2><p class="lead">Tick what belongs here. Changes save as you go.</p>
     <form data-form="catitem" autocomplete="off"><input class="input" name="name" data-input="cisearch" maxlength="200" placeholder="Search, or type a new item" aria-label="Search items, or type a new one"></form>
     <div id="cilist" class="cilist">${catItemsList()}</div>
     <div class="actions"><button class="btn primary" data-action="closemodal">Done</button></div>`;
@@ -49,7 +49,7 @@ Object.assign(onClick, {
   catdown(t, id, a) { move(S.categories, id, 1, a); },
   catdel(t, id) {
     const c = cat(id);
-    openModal(`<h2>Delete “${esc(c.name)}”?</h2><p class="muted" style="margin:0">Its ${S.items.filter(it => it.cats.includes(id)).length} items stay in your master list; they just lose this category.</p>
+    openModal(`<h2>Delete “${esc(c.name)}”?</h2><p class="lead">Its ${S.items.filter(it => it.cats.includes(id)).length} items stay in your master list; they just lose this category.</p>
       <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmcatdel" data-id="${id}">Delete category</button></div>`);
   },
   confirmcatdel(t, id) {

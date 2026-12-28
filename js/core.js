@@ -34,7 +34,7 @@ const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.
 /* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
 const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '' };
 
-const ui = { tab: 'trip', mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
+const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
 
 /* Everything the master list is made of, for Undo */
 const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip });
@@ -123,6 +123,12 @@ function refresh() {
 Object.assign(onClick, {
   tab(t) { ui.tab = t.dataset.tab; if (!ui.preview) ui.mtab = 'items'; ui.focusId = null; render(); window.scrollTo(0, 0); },
 });
+
+/* Drawing the page again replaces every button, so this puts the keyboard back on the one that was pressed */
+function refocus(t) {
+  const same = [...app.querySelectorAll(`[data-action="${t.dataset.action}"]`)].find(b => ['cat', 'd', 'm', 's'].every(k => b.dataset[k] === t.dataset[k]));
+  if (same) same.focus({ preventScroll: true });
+}
 
 /* Moves an entry up or down a list, keeping the keyboard on the button that was pressed */
 function move(list, id, by, action) {

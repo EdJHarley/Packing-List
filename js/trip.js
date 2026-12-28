@@ -13,30 +13,29 @@ function tripView() {
   const nnItems = allTripItems().filter(it => inTrip(it) && st(it.id).nn).sort(byName);
   const gname = k => k === '_ess' ? 'Essentials' : k === '_extra' ? 'Just for this trip' : catName(k);
   const gstyle = k => k === '_ess' ? '--cc:var(--green)' : k === '_extra' ? '--cc:var(--blue)' : cc(k);
-  return `
+  return `<div class="trip">
+    <input class="trip-name" data-input="tripname" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name">
   <section class="setup" aria-label="Trip setup">
-    <div class="setup-top">
-      <input class="trip-name" data-input="tripname" value="${esc(S.trip.name)}" placeholder="Name this trip" aria-label="Trip name">
       <div class="nights"><span class="label" id="nights-l">Nights</span>
         <span class="stepper big" role="group" aria-labelledby="nights-l">
           <button data-action="nights" data-d="-1" aria-label="One fewer night" ${S.trip.nights <= 0 ? 'disabled' : ''}>−</button>
           <span class="val num" aria-live="polite">${S.trip.nights}</span>
           <button data-action="nights" data-d="1" aria-label="One more night">+</button>
         </span></div>
-    </div>
-    <div class="cats-pick"><span class="label">Categories for this trip</span>${catChips(S.trip.cats, 'tripcat')}</div>
-  </section>
   <div class="progress">
     <span class="count num">${items.length && packed === items.length ? '<span class="done-note">Everything is packed.</span>' : `<b>${packed}</b> of ${items.length} items packed`}</span>
     <div class="bar" role="progressbar" aria-label="Packed" aria-valuenow="${Math.round(pct(packed))}" aria-valuemin="0" aria-valuemax="100"><i class="p" style="width:${pct(packed)}%"></i><i class="b" style="width:${pct(bedOnly)}%"></i></div>
-    <div class="legend"><span><i style="background:var(--green)"></i>${packed} packed</span><span><i style="background:color-mix(in srgb,var(--blue) 55%,var(--line))"></i>${bedOnly} on the bed</span></div>
+    <div class="legend"><span><i class="p"></i>${packed} packed</span><span><i class="b"></i>${bedOnly} on the bed</span></div>
   </div>
+    <div class="cats-pick"><span class="label">Categories for this trip</span>${catsLine()}${catChips(S.trip.cats, 'tripcat')}</div>
+  </section>
+  <div class="trip-list">
   <div class="list" id="triplist">
     ${order.length ? order.map(k => {
       const coll = !!folded[k]; const g = groups[k]; const done = g.filter(it => st(it.id).packed).length;
-      return `<section class="group" aria-label="${esc(gname(k))}">
+      return `<section class="group sheet" aria-label="${esc(gname(k))}">
       <button class="ghead" style="${gstyle(k)}" data-action="collapse" data-g="${k}" aria-expanded="${!coll}">
-        <span class="gt">${I.chev}<h3>${esc(gname(k))}</h3><span class="gc num">${done}/${g.length}</span></span><span class="col">On bed</span><span class="col">Packed</span><span></span>
+        <span class="gt">${I.chev}<span class="dot"></span><span class="gn"><h3>${esc(gname(k))}</h3><span class="gc num${done === g.length ? ' all' : ''}">${done === g.length ? 'All packed' : `${done} of ${g.length}`}</span></span></span><span class="col">On bed</span><span class="col">Packed</span><span></span>
       </button>
       ${coll ? '' : g.map(rowHtml).join('')}
     </section>`; }).join('') : `<div class="empty"><p>No essentials yet. Pick the categories this trip needs above.</p></div>`}
@@ -47,12 +46,19 @@ function tripView() {
   </form>
   <p class="quickadd-note">Items added here disappear when you start a new trip. To keep an item for every trip, add it in the master list.</p>
   ${nnItems.length ? `<details class="nnsec" data-toggle="nn" ${ui.nnOpen ? 'open' : ''}><summary>${I.chev}<span>Not needed for this trip (${nnItems.length})</span></summary>
-    ${nnItems.map(it => `<div class="nnrow"><span>${esc(it.name)}</span><button class="btn small" data-action="restore" data-id="${it.id}">Bring back</button></div>`).join('')}
+    <div class="sheet">${nnItems.map(it => `<div class="nnrow"><span>${esc(it.name)}</span><button class="btn small" data-action="restore" data-id="${it.id}">Bring back</button></div>`).join('')}</div>
   </details>` : ''}
   <div class="trip-actions">
     <button class="btn" data-action="newtrip">Start a new trip</button>
     <span class="kbd-hint">Keys: <kbd>↑</kbd><kbd>↓</kbd> move, <kbd>B</kbd> on bed, <kbd>P</kbd> packed, <kbd>+</kbd><kbd>−</kbd> quantity, <kbd>N</kbd> not needed</span>
-  </div>`;
+  </div></div></div>`;
+}
+
+/* Phones only: the chosen categories in one line, which opens and closes the choices */
+function catsLine() {
+  const names = S.trip.cats.filter(id => id === '_none' ? hasUncat() : cat(id)).sort((a, b) => (a === '_none') - (b === '_none') || catOrder(a) - catOrder(b)).map(catName);
+  const line = names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ') || 'Only essentials so far';
+  return `<button class="catsopen" data-action="catsopen" aria-expanded="${ui.catsOpen}"><span><b>Categories for this trip</b><small>${esc(line)}</small></span>${I.chev}</button>`;
 }
 
 function rowHtml(it) {
@@ -61,7 +67,7 @@ function rowHtml(it) {
       <button data-action="qty" data-d="-1" data-id="${it.id}" aria-label="Fewer ${esc(it.name)}" ${q <= 1 ? 'disabled' : ''}>−</button>
       <span class="val num">${q}</span>
       <button data-action="qty" data-d="1" data-id="${it.id}" aria-label="More ${esc(it.name)}">+</button></span>
-      ${s.qty != null && !it.extra && s.qty !== defaultQty(it) ? `<button class="btn quiet small" style="min-height:28px;padding:0 6px;font-size:12px" data-action="qtyreset" data-id="${it.id}">Reset to ${defaultQty(it)}</button>` : ''}`;
+      ${s.qty != null && !it.extra && s.qty !== defaultQty(it) ? `<button class="btn quiet small qreset" data-action="qtyreset" data-id="${it.id}">Reset to ${defaultQty(it)}</button>` : ''}`;
   return `<div class="row${s.packed ? ' is-packed' : ''}" tabindex="0" data-id="${it.id}">
     <div class="iname"><span class="nm">${esc(it.name)}</span>${stepper}${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>
     <button class="tick bed" data-action="bed" data-id="${it.id}" aria-pressed="${s.bed}" aria-label="On bed: ${esc(it.name)}">${I.check}</button>
@@ -77,7 +83,7 @@ function catChips(selected, action) {
   return `<div class="chips" role="group" aria-label="Categories for this trip">
     <span class="chip locked" title="Essential items are on every trip">Essentials, always included</span>
     ${ids.map(id => `<button type="button" class="chip" style="${cc(id)}" data-action="${action}" data-cat="${id}" aria-pressed="${selected.includes(id)}"><span class="dot"></span>${esc(catName(id))}<span class="n num">${counts(id)}</span></button>`).join('')}
-    <button type="button" class="chip" data-action="${action}" data-cat="_all" aria-pressed="${all}">${all ? 'Clear all' : 'Select all'}</button>
+    <button type="button" class="chip all" data-action="${action}" data-cat="_all" aria-pressed="${all}">${all ? 'Clear all' : 'Select all'}</button>
   </div>`;
 }
 
@@ -120,17 +126,18 @@ function newTripModal() {
   const n = ui.nt;
   const ticks = Object.values(S.trip.states).filter(s => s.bed || s.packed).length;
   const nn = Object.values(S.trip.states).filter(s => s.nn).length;
-  return `<h2>Start a new trip</h2><p class="muted" style="margin:0 0 16px;font-size:14px">This clears ${ticks} ticked item${ticks === 1 ? '' : 's'}, brings back ${nn} not-needed item${nn === 1 ? '' : 's'}, and removes ${S.trip.extras.length} item${S.trip.extras.length === 1 ? '' : 's'} added just for this trip. Your master list stays as it is.</p>
+  return `<h2>Start a new trip</h2><p class="lead">This clears ${ticks} ticked item${ticks === 1 ? '' : 's'}, brings back ${nn} not-needed item${nn === 1 ? '' : 's'}, and removes ${S.trip.extras.length} item${S.trip.extras.length === 1 ? '' : 's'} added just for this trip. Your master list stays as it is.</p>
     <div class="field"><label for="tname">Trip name (optional)</label><input class="input" id="tname" value="${esc(n.name)}" placeholder="e.g. Peak District, May"></div>
-    <div class="field"><span class="label">Nights</span><span class="stepper big" style="width:max-content">
+    <div class="field"><span class="label">Nights</span><span class="stepper big">
       <button type="button" data-action="ntnights" data-d="-1" ${n.nights <= 0 ? 'disabled' : ''} aria-label="One fewer night">−</button><span class="val num">${n.nights}</span><button type="button" data-action="ntnights" data-d="1" aria-label="One more night">+</button></span></div>
     <div class="field"><span class="label">Categories for this trip</span>${catChips(n.cats, 'ntcat')}</div>
     <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn primary" data-action="confirmnewtrip">Start new trip</button></div>`;
 }
 
 Object.assign(onClick, {
-  tripcat(t) { S.trip.cats = toggleCatList(S.trip.cats, t.dataset.cat); save(); render(); },
-  nights(t) { S.trip.nights = Math.max(0, S.trip.nights + Number(t.dataset.d)); save(); render(); },
+  tripcat(t) { S.trip.cats = toggleCatList(S.trip.cats, t.dataset.cat); save(); render(); refocus(t); },
+  catsopen(t) { ui.catsOpen = !ui.catsOpen; render(); refocus(t); },
+  nights(t) { S.trip.nights = Math.max(0, S.trip.nights + Number(t.dataset.d)); save(); render(); refocus(t); },
   collapse(t) { const g = t.dataset.g; folded[g] = !folded[g]; write(LOOK_KEY, folded); render(); const b = app.querySelector(`.ghead[data-g="${g}"]`); if (b) b.focus({ preventScroll: true }); },
   bed(t, id, a) { setTick(id, a); },
   packed(t, id, a) { setTick(id, a); },

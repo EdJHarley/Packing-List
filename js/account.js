@@ -18,10 +18,10 @@ function gateView() {
       <div class="err" role="alert">${esc(account.problem)}</div>
       <p class="preview-hint">${PREVIEW ? 'This is a preview, so the button skips the real Google sign-in and opens a sample list.' : 'Your lists are private to your account. <a href="privacy.html">Privacy</a>'}</p>`,
     waiting: `<p class="lede">${navigator.onLine ? 'Fetching your lists…' : "You're offline. Connect to the internet once so this device can fetch your lists."}</p>${button('signout', 'Sign out', '')}`,
-    blocked: `<p class="lede">Your lists couldn't be opened. Try again in a few minutes. If it keeps happening, tell the person who runs this site.</p>${button('reload', 'Try again')}<div style="height:10px"></div>${button('signout', 'Sign out', '')}`,
+    blocked: `<p class="lede">Your lists couldn't be opened. Try again in a few minutes. If it keeps happening, tell the person who runs this site.</p>${button('reload', 'Try again')}${button('signout', 'Sign out', '')}`,
     failed: `<p class="lede">${esc(account.problem)}</p>${button('reload', 'Try again')}`,
   };
-  return `<div class="login"><div class="login-card"><h1>${esc(siteName)}</h1>${views[account.stage]}</div></div>`;
+  return `<div class="login"><div class="login-card"><img class="login-icon" src="icons/icon.svg" alt=""><h1>${esc(siteName)}</h1>${views[account.stage]}</div></div>`;
 }
 
 function setStage(stage, problem = '') { account.stage = stage; account.problem = problem; render(); }

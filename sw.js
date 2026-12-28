@@ -1,13 +1,13 @@
 /* Lets the site open without a connection. It reads index.html to learn which files to keep, so there is no list to update here.
    Site files: the newest copy when online, the saved copy when offline or when the network takes over 3 seconds.
-   Firebase and fonts: the saved copy, because each version has its own address. */
+   Firebase: the saved copy, because each version has its own address. */
 const CACHE = 'packing-v1';
-const isLibrary = url => url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/') || /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+const isLibrary = url => url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE), page = await fetch('./', { cache: 'no-cache' }), html = await page.clone().text();
   await cache.put('./', page);
-  const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')).filter(f => !f.includes('fonts.'));
+  const files = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&'));
   await cache.addAll(files.map(f => new Request(f, { cache: 'no-cache' })));
   await self.skipWaiting();
 })()));
