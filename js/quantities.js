@@ -23,13 +23,13 @@ function ruleQty(r, nights) {
 }
 
 function rulesView() {
-  return `<p class="help" style="margin-top:0">These are the choices for how many of an item to pack. Changing one updates every item that uses it. You can still change the number for a single trip.</p>
-    ${S.rules.map((r, i) => `<div class="rrow">
+  return `<p class="help">These are the choices for how many of an item to pack. Changing one updates every item that uses it. You can still change the number for a single trip.</p>
+    <div class="sheet">${S.rules.map((r, i) => `<div class="rrow">
       <button class="rmain" data-action="editrule" data-id="${r.id}"><span>${esc(r.name)}<small>${describeRule(r)}, used by ${plural(S.items.filter(it => ruleOf(it) === r).length, 'item')}</small></span></button>
       <button class="iconbtn" data-action="ruleup" data-id="${r.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(r.name)} up">${I.up}</button>
       <button class="iconbtn" data-action="ruledown" data-id="${r.id}" ${i === S.rules.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(r.name)} down">${I.down}</button>
       <button class="iconbtn del" data-action="ruledel" data-id="${r.id}" ${S.rules.length < 2 ? 'disabled' : ''} aria-label="Delete ${esc(r.name)}">${I.bin}</button>
-    </div>`).join('')}
+    </div>`).join('')}</div>
     <div style="margin-top:20px"><button class="btn primary" data-action="addrule">Add a rule</button></div>`;
 }
 
@@ -64,7 +64,7 @@ Object.assign(onClick, {
   ruledown(t, id, a) { move(S.rules, id, 1, a); },
   ruledel(t, id) {
     const rule = S.rules.find(r => r.id === id), n = S.items.filter(it => ruleOf(it) === rule).length, rest = S.rules.filter(r => r.id !== id);
-    openModal(`<h2>Delete “${esc(rule.name)}”?</h2>${n ? `<div class="field" style="margin:12px 0 0"><label for="rmove">Move its ${plural(n, 'item')} to</label><select class="input" id="rmove">${rest.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div>` : '<p class="muted" style="margin:0">No items use it.</p>'}
+    openModal(`<h2>Delete “${esc(rule.name)}”?</h2>${n ? `<div class="field" style="margin:12px 0 0"><label for="rmove">Move its ${plural(n, 'item')} to</label><select class="input" id="rmove">${rest.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div>` : '<p class="lead">No items use it.</p>'}
       <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmruledel" data-id="${id}">Delete rule</button></div>`);
   },
   confirmruledel(t, id) {

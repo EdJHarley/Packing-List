@@ -4,11 +4,11 @@
 const filePicker = (label, cls = '') => `<label class="btn file ${cls}">${label}<input type="file" accept=".xlsx,.xlsm,.csv,.txt" data-input="file" class="sr"></label>`;
 
 function importView() {
-  return `<section class="sect" style="padding-top:4px"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
-    <div class="toolbar" style="margin:0">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="template">Download template</button></div></section>
-  <section class="sect" style="border:0"><h2>From text</h2><p>A line ending in a colon starts a category. Items under <code>Essentials:</code> go on every trip. Add more categories after a bar, for example <code>Charger | Tech, Hand luggage</code>.</p>
+  return `<section class="sect"><h2>From Excel</h2><p>Use one row per item. The sheet needs a column headed Item. Categories, Quantity, Essential and Note are optional.</p>
+    <div class="toolbar">${filePicker('Upload Excel file', 'primary')}<button class="btn" data-action="template">Download template</button></div></section>
+  <section class="sect"><h2>From text</h2><p>A line ending in a colon starts a category. Items under <code>Essentials:</code> go on every trip. Add more categories after a bar, for example <code>Charger | Tech, Hand luggage</code>.</p>
     <textarea class="input" id="imptext" data-input="importtext" aria-label="List to import" placeholder="Essentials:&#10;Toothbrush | Toiletries&#10;&#10;Camping:&#10;Tent&#10;Head torch | Tech">${esc(ui.importText)}</textarea>
-    <div class="toolbar" style="margin:10px 0 0"><button class="btn" data-action="preview">Preview text</button></div></section>`;
+    <div class="toolbar" style="margin-top:10px"><button class="btn" data-action="preview">Preview text</button></div></section>`;
 }
 
 function previewView() {
@@ -22,9 +22,9 @@ function previewView() {
     <button class="btn quiet" data-action="cancelimport">Cancel</button>
   </div>
   ${known ? '<p class="help">Adding updates the items you already have with anything filled in here.</p>' : ''}
-  <table class="preview"><thead><tr><th>Item</th><th>Categories</th><th>Quantity</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td>${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
-  </tbody></table>`;
+  <div class="sheet"><table class="preview"><thead><tr><th>Item</th><th>Categories</th><th>Quantity</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.name)}${r.exists ? '<span class="have">In your list</span>' : ''}</td><td><span class="tags">${r.essential ? '<span class="tag ess">Essential</span>' : ''}${r.cats.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</span></td><td>${ruleLabel(r.rule)}</td></tr>`).join('')}
+  </tbody></table></div>`;
 }
 
 function ruleLabel(x) {
@@ -193,7 +193,7 @@ Object.assign(onClick, {
   doimport() { applyImport(false); },
   askreplace() {
     const names = new Set(ui.preview.rows.map(r => r.name.toLowerCase())), gone = S.items.filter(it => !names.has(it.name.toLowerCase())).length;
-    openModal(`<h2>Replace your master list?</h2><p class="muted" style="margin:0">Your list becomes the ${plural(ui.preview.rows.length, 'item')} you're importing. ${gone ? `${plural(gone, 'item')} not in the import will be deleted.` : 'Nothing will be deleted.'} Your categories stay.</p>
+    openModal(`<h2>Replace your master list?</h2><p class="lead">Your list becomes the ${plural(ui.preview.rows.length, 'item')} you're importing. ${gone ? `${plural(gone, 'item')} not in the import will be deleted.` : 'Nothing will be deleted.'} Your categories stay.</p>
       <div class="actions"><button class="btn quiet" data-action="closemodal">Cancel</button><button class="btn danger solid" data-action="confirmreplace">Replace list</button></div>`);
   },
   confirmreplace() { applyImport(true); },

@@ -24,8 +24,7 @@ function masterView() {
 
 function itemTags(it) {
   return (it.essential ? '<span class="tag ess">Essential</span>' : '')
-    + (itemCats(it).length ? itemCats(it).map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') : it.essential ? '' : '<span class="tag">Uncategorised</span>')
-    + (ruleOf(it).kind !== 'none' ? `<span class="tag rule">${esc(ruleOf(it).name)}</span>` : '');
+    + (itemCats(it).length ? itemCats(it).map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') : it.essential ? '' : '<span class="tag">Uncategorised</span>');
 }
 
 function masterList() {
@@ -34,9 +33,10 @@ function masterList() {
     && (!f || (f === '_ess' ? it.essential : f === '_none' ? !itemCats(it).length : it.cats.includes(f)))).sort(byName);
   if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button></div>`;
   if (!list.length) return `<div class="empty"><p>No items match.</p></div>`;
-  return list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
-    <span><span>${esc(it.name)}</span><br>${itemTags(it)}</span>
-    <span class="chev">${I.chev}</span></button>`).join('');
+  return `<div class="sheet">${list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
+    <span class="mwhat"><span class="mname">${esc(it.name)}</span><span class="tags">${itemTags(it)}</span></span>
+    <span class="mrule">${ruleOf(it).kind !== 'none' ? esc(ruleOf(it).name) : ''}</span>
+    <span class="chev">${I.chev}</span></button>`).join('')}</div>`;
 }
 
 function editModal() {
@@ -66,7 +66,7 @@ function rerenderEdit() {
 }
 
 Object.assign(onClick, {
-  mtab(t) { ui.mtab = t.dataset.m; ui.tab = 'master'; render(); },
+  mtab(t) { ui.mtab = t.dataset.m; ui.tab = 'master'; render(); refocus(t); },
   additem() { ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: ui.mfilter === '_ess', cats: ui.mfilter && !ui.mfilter.startsWith('_') ? [ui.mfilter] : [] }; openModal(editModal()); },
   edititem(t, id) { const it = S.items.find(i => i.id === id); ui.edit = { ...it, cats: [...it.cats] }; openModal(editModal()); },
   ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },

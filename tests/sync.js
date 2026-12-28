@@ -13,7 +13,7 @@ const assert = require('assert'), { serve, route, launch, run, row, tab, setting
     ['second device gets the list in the same order', async () => {
       await importText(A, 'Essentials:\nToothbrush | Toiletries\nSocks | Clothes\n\nClothes:\nJumper\nShirt\nZebra hat\nApron');
       B = await device('you@example.com', { width: 1280, height: 800 }); await B.waitForSelector('.row');
-      await tab(A, 'trip'); await A.click('.setup [data-cat=_all]'); await row(B, 'Jumper').waitFor(); assert.deepEqual(await names(B), await names(A));
+      await tab(A, 'trip'); await A.click('[data-action=catsopen]'); await A.click('.setup [data-cat=_all]'); await row(B, 'Jumper').waitFor(); assert.deepEqual(await names(B), await names(A));
     }],
     ['ticks sync live', async () => { await row(A, 'Jumper').locator('.tick.packed').click(); await B.waitForSelector('.row.is-packed'); }],
     ['typing survives a change from another device', async () => {
