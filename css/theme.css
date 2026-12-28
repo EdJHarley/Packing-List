@@ -1,0 +1,26 @@
+/* Colours, text size and the font. Change the look of the whole site here. The second block of colours is for dark mode.
+   bg is the page, surface the white sheets lists sit on, sunk the grey behind small controls, control the outline of an empty tick box. */
+@font-face{font-family:"Instrument Sans";font-weight:400 700;font-style:normal;font-display:swap;src:url("../fonts/instrument-sans.woff2") format("woff2")}
+:root{
+  --bg:#E9EEF1; --surface:#FFFFFF; --sunk:#EDF1F4; --line:#D5DDE2; --control:#84919B; --flint:#6F7B84; --muted:#54606A; --ink:#22292E;
+  --green:#5E7F5A; --green-ink:#46643F; --green-tint:#E3ECDF; --blue:#4D6E8E; --blue-tint:#DCE6EF; --red:#A5523F; --red-tint:#F4E3DE; --on-color:#FFFFFF;
+  --c0:#6F8F63; --c1:#5B7C9C; --c2:#A85D4E; --c3:#4E8A84; --c4:#A8873F; --c5:#7E6A8F; --c6:#8C6F5A; --c7:#64798C;
+  --row-h:56px; --tick:44px; --radius:10px; --sheet:14px; --gutter:16px;
+  font-family:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size:17px; color:var(--ink); background:var(--bg); -webkit-text-size-adjust:100%;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#14181B; --surface:#1E2428; --sunk:#2A3137; --line:#353E45; --control:#72808B; --flint:#87939C; --muted:#A5B0B8; --ink:#E6EBEE;
+    --green:#86A67F; --green-ink:#A3C19C; --green-tint:#28362A; --blue:#7E9DBC; --blue-tint:#273542; --red:#D08672; --red-tint:#3F2A25; --on-color:#15171A;
+    --c0:#8FAF83; --c1:#86A5C4; --c2:#CF8A79; --c3:#7DB5AE; --c4:#CCAD6A; --c5:#A894B8; --c6:#B59880; --c7:#91A5B8; }
+}
+@media (min-width:900px){ :root{ --row-h:46px; --tick:38px; --gutter:20px; font-size:15px; } }
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:var(--cc,var(--flint))}

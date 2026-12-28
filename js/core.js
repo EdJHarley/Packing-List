@@ -1,0 +1,151 @@
+/* The base every other file builds on: saved data, shared helpers and drawing the page.
+   S         this person's lists: items, categories, rules and trip (see sync.js for how they are stored)
+   ui        what is open or being typed on this screen; never saved
+   onClick   what each button does. A button with data-action="x" runs onClick.x(button, its data-id, "x").
+   onSubmit  forms with data-form="x"; onInput and onChange: fields with data-input="x"
+   After changing S: save(), then render(). */
+'use strict';
+
+// Sample data, kept in this browser only: when index.html is opened straight from a folder, when ?preview is
+// added to the address, or when config.js has no Firebase settings
+const PREVIEW = !firebaseConfig.apiKey || location.protocol === 'file:' || new URLSearchParams(location.search).has('preview');
+
+const KEY = 'packing-preview-v4';
+const LOOK_KEY = 'packing-look'; // which groups are folded, separately on each device
+const COLOURS = 8;
+const MAX_ITEMS = 1500, MAX_CATS = 200; // for imports; firestore.rules has the hard limits, set a little higher
+
+const onClick = {}, onSubmit = {}, onInput = {}, onChange = {};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const squash = t => String(t).toLowerCase().replace(/\s+/g, '');
+const isEss = c => /^essentials?$/i.test(c.trim());
+const byName = (a, b) => a.name.localeCompare(b.name);
+const toggleIn = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+
+let S = PREVIEW ? read(KEY) || seed() : PackingSync.emptyState();
+let folded = read(LOOK_KEY) || {};
+const save = () => { if (PREVIEW) write(KEY, S); else if (account.sync) account.sync.push(S); };
+
+/* stage: loading, signedout, waiting (signed in, lists not here yet), ready, blocked, failed */
+const account = { stage: 'loading', user: null, status: 'synced', sync: null, problem: '' };
+
+const ui = { tab: 'trip', catsOpen: false, mtab: 'items', search: '', mfilter: '', nnOpen: false, focusId: null, importText: '', preview: null, edit: null, nt: null, confirmDelete: false, stab: 'general', rule: null, catItems: null, reset: null };
+
+/* Everything the master list is made of, for Undo */
+const snapshot = () => JSON.stringify({ items: S.items, categories: S.categories, rules: S.rules, trip: S.trip });
+const restore = json => Object.assign(S, JSON.parse(json));
+
+/* ---------- looking things up ---------- */
+const st = id => (S.trip.states[id] ||= { bed:false, packed:false, nn:false });
+const cat = id => S.categories.find(c => c.id === id);
+const catOrder = id => S.categories.findIndex(c => c.id === id);
+const catName = id => id === '_none' ? 'Uncategorised' : (cat(id) || {}).name || '';
+const cc = id => { const c = cat(id); return c ? `--cc:var(--c${c.color % COLOURS})` : ''; };
+const itemCats = it => it.cats.filter(id => catOrder(id) > -1).sort((a, b) => catOrder(a) - catOrder(b));
+const inCat = (it, c) => c === '_ess' ? it.essential : it.cats.includes(c);
+const hasUncat = () => S.items.some(it => !itemCats(it).length && !it.essential);
+const plainRule = () => S.rules.find(r => r.kind === 'none') || S.rules[0];
+const ruleOf = it => S.rules.find(r => r.id === it.rule) || plainRule();
+
+function allTripItems() {
+  return [...S.items, ...S.trip.extras.map(e => ({ ...e, cats: [], essential: false, note: '', extra: true }))];
+}
+
+function inTrip(it) {
+  if (it.extra || it.essential) return true;
+  const cs = itemCats(it);
+  if (!cs.length) return S.trip.cats.includes('_none');
+  return cs.some(c => S.trip.cats.includes(c));
+}
+
+const shownItems = () => allTripItems().filter(it => inTrip(it) && !st(it.id).nn);
+
+function groupFor(it) {
+  if (it.extra) return '_extra';
+  const cs = itemCats(it);
+  if (!cs.length) return it.essential ? '_ess' : '_none';
+  return cs.find(c => S.trip.cats.includes(c)) || cs[0];
+}
+
+function defaultQty(it) {
+  return it.extra ? 1 : ruleQty(ruleOf(it), S.trip.nights);
+}
+
+function qtyOf(it) { const s = st(it.id); return s.qty ?? defaultQty(it); }
+
+/* ---------- drawing the page ---------- */
+const app = document.getElementById('app');
+
+function render() {
+  if (account.stage !== 'ready') { app.innerHTML = gateView(); return; }
+  app.innerHTML = `
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand">${esc(siteName)}</div>
+      <nav class="nav">${navButtons()}</nav>
+    </aside>
+    <main class="main" id="main">${bannerView()}${ui.tab === 'trip' ? tripView() : ui.tab === 'master' ? masterView() : settingsView()}</main>
+    <nav class="tabbar" aria-label="Tabs">${navButtons()}</nav>
+  </div>`;
+  if (ui.focusId) { const r = app.querySelector(`.row[data-id="${ui.focusId}"]`); if (r) r.focus({ preventScroll: true }); }
+}
+
+function navButtons() {
+  return [['trip','Trip',I.trip],['master','Master list',I.list],['settings','Settings',I.gear]]
+    .map(([k, label, icon]) => `<button data-action="tab" data-tab="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></button>`).join('');
+}
+
+function bannerView() {
+  if (PREVIEW) return '<p class="banner">Preview with sample data. Nothing here syncs.</p>';
+  return `<p class="banner" id="offline" ${account.status === 'offline' ? '' : 'hidden'}>You're offline. Changes are kept on this device and sync when you reconnect.</p>`;
+}
+
+/* Redraw after a change from another device without losing what is being typed here. */
+function refresh() {
+  const el = document.activeElement, typing = app.contains(el) && el.matches('input,textarea,select');
+  const inputs = () => [...app.querySelectorAll('.main input:not([type=file]),.main textarea')];
+  const key = x => [x.dataset.input, x.dataset.id, x.form && x.form.dataset.form, x.name].join('|');
+  const keep = typing && { key: key(el), value: el.value, start: el.selectionStart, end: el.selectionEnd };
+  const drafts = inputs().filter(x => x.form && x.value).map(x => [key(x), x.value]);
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  inputs().forEach(x => { const d = drafts.find(([k]) => k === key(x)); if (d) x.value = d[1]; });
+  if (keep) {
+    const x = [...app.querySelectorAll('input,textarea,select')].find(x => key(x) === keep.key);
+    if (x) { x.value = keep.value; x.focus({ preventScroll: true }); if (keep.start != null) x.setSelectionRange(keep.start, keep.end); }
+  }
+}
+
+Object.assign(onClick, {
+  tab(t) { ui.tab = t.dataset.tab; if (!ui.preview) ui.mtab = 'items'; ui.focusId = null; render(); window.scrollTo(0, 0); },
+});
+
+/* Drawing the page again replaces every button, so this puts the keyboard back on the one that was pressed */
+function refocus(t) {
+  const same = [...app.querySelectorAll(`[data-action="${t.dataset.action}"]`)].find(b => ['cat', 'd', 'm', 's'].every(k => b.dataset[k] === t.dataset[k]));
+  if (same) same.focus({ preventScroll: true });
+}
+
+/* Moves an entry up or down a list, keeping the keyboard on the button that was pressed */
+function move(list, id, by, action) {
+  const i = list.findIndex(x => x.id === id);
+  [list[i], list[i + by]] = [list[i + by], list[i]]; save(); render();
+  const b = app.querySelector(`[data-action="${action}"][data-id="${id}"]`); if (b && !b.disabled) b.focus();
+}
+
+/* ---------- icons ---------- */
+const I = {
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  remove:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
+  trip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  bin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+};

@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Paste all of this into Firebase console > Firestore > Rules, then choose Publish. Nothing in it needs editing.
+// Anyone can sign in with Google. Each person can open only their own record, and a record can only hold packing lists.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function isMe() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function isPackingList(d) {
+        return d.keys().hasOnly(['items', 'categories', 'rules', 'trip', 'packing'])
+          && d.keys().hasAll(['items', 'categories', 'rules', 'trip', 'packing'])
+          && d.items is map && d.items.size() <= 2000
+          && d.categories is map && d.categories.size() <= 300
+          && d.rules is map && d.rules.size() <= 200
+          && d.packing is map && d.packing.size() <= 50
+          && d.trip is map && d.trip.keys().hasOnly(['id', 'name', 'nights', 'cats']);
+      }
+      allow get, delete: if isMe();
+      allow create, update: if isMe() && isPackingList(request.resource.data);
+    }
+    // Everything else stays closed, including lists of who uses the site.
+  }
+}
