@@ -37,15 +37,25 @@ modalRoot.addEventListener('touchmove', e => {
   e.preventDefault();
 }, { passive: false });
 
-/* Keeps the pop-up, and its buttons, above a phone's keyboard */
+/* Keeps the pop-up, and its buttons, above a phone's keyboard. `full` is the height without one: some phones shrink the
+   whole page for the keyboard, so it is the tallest seen at this width. */
+let full = { width: 0, height: 0 };
 function fitModal() {
   const v = window.visualViewport, b = modalRoot.firstElementChild; if (!v || !b) return;
-  const keyboard = v.scale < 1.05 && document.documentElement.clientHeight - v.height > 120;
+  if (full.width !== innerWidth) full = { width: innerWidth, height: 0 };
+  full.height = Math.max(full.height, document.documentElement.clientHeight, v.height);
+  const keyboard = v.scale < 1.05 && full.height - v.height > 120;
+  b.classList.toggle('typing', keyboard);
   b.style.top = keyboard ? `${v.offsetTop}px` : ''; b.style.height = keyboard ? `${v.height}px` : ''; b.style.bottom = keyboard ? 'auto' : '';
   const m = b.firstElementChild, el = document.activeElement; if (!keyboard || !m.contains(el) || !el.matches('input,textarea')) return;
   const under = el.getBoundingClientRect().bottom + 12 - (m.querySelector('.actions') || m).getBoundingClientRect().top;
   if (m.querySelector('.actions') && under > 0) m.scrollTop += under;
 }
+/* A tap on an empty part, or outside, first only puts the keyboard away */
+modalRoot.addEventListener('click', e => {
+  if (!modalRoot.querySelector('.typing') || e.target.closest('button,input,textarea,select,label,a')) return;
+  document.activeElement.blur(); e.stopPropagation();
+});
 window.visualViewport?.addEventListener('resize', fitModal);
 window.visualViewport?.addEventListener('scroll', fitModal);
 

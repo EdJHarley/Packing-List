@@ -363,9 +363,23 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       await swipe(200, 700, 500); await p.waitForTimeout(600); const at = await y(); assert(at > 300, 'the page itself scrolls'); await p.evaluate(() => onClick.newtrip()); assert.equal(await y(), at); await p.waitForTimeout(250);
       for (let i = 0; i < 4; i++) await swipe(200, 750, 350); await swipe(200, 60, 400); await swipe(200, 300, 20); assert.equal(await y(), at);
       await p.evaluate(() => { closeModal(); onClick.check(); }); await swipe(200, 750, 350); assert(await p.evaluate(() => document.querySelector('.modal').scrollTop) > 100, 'the pop-up itself scrolls'); assert.equal(await y(), at); await p.evaluate(() => closeModal()); await swipe(200, 500, 600); assert(await y() < at);
-      // above a phone's keyboard
-      await p.evaluate(() => { onClick.additem(); Object.defineProperty(window, 'visualViewport', { value: { height: 500, offsetTop: 0, scale: 1 } }); newCatInput().focus(); fitModal(); }); const box = s => p.locator(s).boundingBox(), acts = await box('.modal .actions'), typed = await box('.modal [name=newcat]');
-      assert(acts.y + acts.height <= 501, 'buttons are above the keyboard'); assert(typed.y > 0 && typed.y + typed.height <= acts.y, 'so is the box being typed in');
+    }],
+    ["pop-ups with a phone's keyboard open: small buttons area, and a tap elsewhere closes the keyboard", async () => {
+      await open({ width: 402, height: 874 }, 'light', { hasTouch: true, isMobile: true }); const box = s => p.locator(s).boundingBox();
+      // stands in for the keyboard, and for the gap an iPhone asks for at the bottom of the screen
+      await p.evaluate(() => { document.head.insertAdjacentHTML('beforeend', '<style id="gap">.backdrop:not(.typing) .modal .actions{padding-bottom:52px}</style>'); window.kb = h => { Object.defineProperty(window, 'visualViewport', { configurable: true, value: { height: h, offsetTop: 0, scale: 1 } }); fitModal(); }; });
+      const popups = { additem: 'tab master', newtrip: 'tab trip', savetpl: 'tab trip', addrule: 'rules' };
+      for (const [action, where] of Object.entries(popups)) {
+        if (where === 'rules') await settings(p, 'rules'); else await tab(p, where.slice(4)); await p.evaluate(() => kb(874)); await p.locator(`[data-action=${action}]`).first().tap(); const tall = (await box('.modal .actions')).height;
+        const field = p.locator('.modal input:not([type=search])').first(); await field.focus(); await p.evaluate(() => kb(500)); await p.waitForTimeout(220); const acts = await box('.modal .actions'), typed = await field.boundingBox();
+        assert(acts.height <= 62 && acts.height < tall, `${action}: ${acts.height}px of buttons`); assert(acts.y + acts.height <= 501, `${action}: buttons above the keyboard`); assert(typed.y > 0 && typed.y + typed.height <= acts.y, `${action}: the box is in view`);
+        if (action === 'additem') await shot('iphone-typing');
+        await p.locator('.modal h2').tap(); assert.equal(await p.evaluate(() => document.activeElement.matches('input')), false); await field.focus(); await p.touchscreen.tap(200, 3); assert.equal(await p.locator('.modal').count(), 1);
+        await p.evaluate(() => kb(874)); assert.equal((await box('.modal .actions')).height, tall); await p.locator('.modal [data-action=closemodal]').tap();
+      }
+      // the last box in a long pop-up, and a phone that shrinks the whole page for its keyboard
+      await tab(p, 'master'); await p.locator('[data-action=additem]').first().tap(); await p.locator('.modal [name=newcat]').focus(); await p.evaluate(() => kb(500)); const last = await box('.modal [name=newcat]'), acts = await box('.modal .actions'); assert(last.y > 0 && last.y + last.height <= acts.y);
+      await p.evaluate(() => { kb(874); }); await p.setViewportSize({ width: 402, height: 500 }); await p.evaluate(() => kb(500)); assert((await box('.modal .actions')).height <= 62);
     }],
     ['items fade out when they leave, and quick ticks all count', async () => {
       await open({ width: 402, height: 874 }, 'light', { reducedMotion: 'no-preference' }); await row(p, 'Jeans').locator('.tick.packed').click(); assert.match(await row(p, 'Jeans').getAttribute('class'), /justpacked/); await row(p, 'Jeans').locator('.tick.packed').click();
