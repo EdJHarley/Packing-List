@@ -1,0 +1,37 @@
+# Notes for Claude
+
+Static site with no build step, no packages and no framework. The owner isn't technical: explain in plain words, and do the file work for them.
+
+## Keep it cheap
+Read this file, then only the one or two files the change needs. Use `grep` for a button's wording or `data-action` name. Don't read `js/xlsx.js`, `js/sample.js`, `icons/` or `tests/` unless the task is about them.
+
+| Task | File |
+| --- | --- |
+| Trip page: packing, ticks, new trip | `js/trip.js` |
+| Master list page, item editor | `js/master.js` |
+| Excel, CSV and text import, download | `js/import.js` (file format itself: `js/xlsx.js`) |
+| Settings tabs, General tab, reset, sharing, deleting an account | `js/settings.js` |
+| Categories | `js/categories.js` |
+| Quantity rules | `js/quantities.js` |
+| Sign-in and full-page messages | `js/account.js` |
+| Saving, syncing, stored data format | `js/sync.js` |
+| Shared state, helpers, navigation, icons | `js/core.js` (its opening comment explains `S`, `ui` and the handlers) |
+| Who can read and write what, size limits | `firestore.rules` |
+| Pop-ups and toasts | `js/dialogs.js` |
+| Colours / shared parts / pages | `css/theme.css` / `css/layout.css` / `css/pages.css` |
+
+## Rules
+- Files are plain scripts sharing one global scope, loaded in the order in `index.html`. Not modules, so `index.html` also opens from a folder. A new file needs a `<script>` line before `js/start.js`, nothing else.
+- Put text into HTML with `esc()`. After changing `S`, call `save()` then `render()`.
+- A new field on items, categories, rules or the trip must be added to both `toDoc` and `fromDoc` in `js/sync.js`, with a default, because people already have saved lists.
+- Strangers use this site. Never loosen `firestore.rules`: one record per person, readable only by them. A new top-level field in the stored record must be added there too, before the site that writes it goes live.
+- `firestore.rules` changes only take effect when the owner pastes them into the Firebase console. Say so clearly, and avoid needing it.
+- This repository is public: no email addresses, no lists.
+- The Firebase version is in `index.html` only. That page also limits which sites scripts can load from.
+- If stored personal data changes, update `privacy.html`.
+
+## Releasing
+1. Raise the date in `<meta name="version">` in `index.html` (add `.2` for a second release that day).
+2. Run the tests that cover the change (`tests/README.md`).
+3. Open a pull request from a new branch, with a title and description in plain words. The owner merges it, which publishes it. Never push to `main`.
+4. Without GitHub access, give the owner a zip of only the changed files, in their folders. Never include `config.js` in it.

@@ -1,0 +1,98 @@
+/* The Master list page: searching the list, and adding, editing and deleting items. */
+'use strict';
+
+function masterView() {
+  const seg = `<div class="seg" role="tablist">
+    ${[['items', `Items (${S.items.length})`], ['import', 'Import']].map(([k, l]) => `<button data-action="mtab" data-m="${k}" aria-current="${ui.mtab === k}">${l}</button>`).join('')}
+  </div>`;
+  let body = '';
+  if (ui.mtab === 'items') {
+    body = `<div class="toolbar">
+      <input class="input" type="search" data-input="search" placeholder="Search items" value="${esc(ui.search)}" aria-label="Search items">
+      <select class="input" data-input="mfilter" aria-label="Filter by category">
+        <option value="">All items</option>
+        <option value="_ess" ${ui.mfilter === '_ess' ? 'selected' : ''}>Essentials</option>
+        ${S.categories.map(c => `<option value="${c.id}" ${ui.mfilter === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+        <option value="_none" ${ui.mfilter === '_none' ? 'selected' : ''}>Uncategorised</option>
+      </select>
+    </div><div id="mlist">${masterList()}</div>`;
+  } else {
+    body = ui.preview ? previewView() : importView();
+  }
+  return `<div class="page-head"><h1>Master list</h1>${ui.mtab === 'items' ? '<button class="btn primary" data-action="additem">Add item</button>' : ''}</div>${seg}${body}`;
+}
+
+function itemTags(it) {
+  return (it.essential ? '<span class="tag ess">Essential</span>' : '')
+    + (itemCats(it).length ? itemCats(it).map(c => `<span class="tag" style="${cc(c)}"><span class="dot"></span>${esc(catName(c))}</span>`).join('') : it.essential ? '' : '<span class="tag">Uncategorised</span>')
+    + (ruleOf(it).kind !== 'none' ? `<span class="tag rule">${esc(ruleOf(it).name)}</span>` : '');
+}
+
+function masterList() {
+  const q = ui.search.trim().toLowerCase(), f = ui.mfilter;
+  const list = S.items.filter(it => (!q || it.name.toLowerCase().includes(q) || it.note.toLowerCase().includes(q))
+    && (!f || (f === '_ess' ? it.essential : f === '_none' ? !itemCats(it).length : it.cats.includes(f)))).sort(byName);
+  if (!S.items.length) return `<div class="empty"><p>Nothing here yet. Add items one by one, or bring in a whole list from Excel.</p><button class="btn" data-action="mtab" data-m="import">Import a list</button></div>`;
+  if (!list.length) return `<div class="empty"><p>No items match.</p></div>`;
+  return list.map(it => `<button class="mrow" data-action="edititem" data-id="${it.id}">
+    <span><span>${esc(it.name)}</span><br>${itemTags(it)}</span>
+    <span class="chev">${I.chev}</span></button>`).join('');
+}
+
+function editModal() {
+  const e = ui.edit;
+  return `<form data-form="item" autocomplete="off">
+    <h2>${e.id ? 'Edit item' : 'Add item'}</h2>
+    <div class="field"><label for="ename">Name</label><input class="input" id="ename" name="name" value="${esc(e.name)}" required></div>
+    <div class="field"><label for="enote">Note</label><input class="input" id="enote" name="note" value="${esc(e.note)}" placeholder="Optional, e.g. check expiry date"></div>
+    <button type="button" class="switch" data-action="eess" aria-pressed="${e.essential}"><span class="knob"></span><span>Essential<small>On every trip, whatever categories you pick</small></span></button>
+    <div class="field"><span class="label">How many to pack</span><div class="rules" role="group" aria-label="How many to pack">
+      ${S.rules.map(r => `<button type="button" data-action="erule" data-rule="${r.id}" aria-pressed="${ruleOf(e) === r}">${esc(r.name)}<small>${describeRule(r)}</small></button>`).join('')}
+    </div></div>
+    <div class="field"><span class="label">Categories</span><div class="chips">
+      ${S.categories.map(c => `<button type="button" class="chip" style="${cc(c.id)}" data-action="ecat" data-cat="${c.id}" aria-pressed="${e.cats.includes(c.id)}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}
+    </div></div>
+    <div class="actions">
+      ${e.id ? `<button type="button" class="btn danger left${ui.confirmDelete ? ' solid' : ''}" data-action="delitem">${ui.confirmDelete ? 'Tap again to delete' : 'Delete'}</button>` : ''}
+      <button type="button" class="btn quiet" data-action="closemodal">Cancel</button>
+      <button class="btn primary">${e.id ? 'Save changes' : 'Add item'}</button>
+    </div></form>`;
+}
+
+function rerenderEdit() {
+  const form = modalRoot.querySelector('form[data-form="item"]');
+  if (form) { ui.edit.name = form.elements.name.value; ui.edit.note = form.elements.note.value; }
+  setModal(editModal());
+}
+
+Object.assign(onClick, {
+  mtab(t) { ui.mtab = t.dataset.m; ui.tab = 'master'; render(); },
+  additem() { ui.edit = { id: null, name: '', note: '', rule: plainRule().id, essential: ui.mfilter === '_ess', cats: ui.mfilter && !ui.mfilter.startsWith('_') ? [ui.mfilter] : [] }; openModal(editModal()); },
+  edititem(t, id) { const it = S.items.find(i => i.id === id); ui.edit = { ...it, cats: [...it.cats] }; openModal(editModal()); },
+  ecat(t) { ui.edit.cats = toggleIn(ui.edit.cats, t.dataset.cat); rerenderEdit(); },
+  eess() { ui.edit.essential = !ui.edit.essential; rerenderEdit(); },
+  erule(t) { ui.edit.rule = t.dataset.rule; rerenderEdit(); },
+  delitem() {
+    if (!ui.confirmDelete) { ui.confirmDelete = true; rerenderEdit(); return; }
+    const name = ui.edit.name; S.items = S.items.filter(i => i.id !== ui.edit.id); delete S.trip.states[ui.edit.id]; save(); closeModal(); render(); toast(`${name} deleted`);
+  },
+});
+
+Object.assign(onSubmit, {
+  item(v) {
+    const e2 = ui.edit; const name = v('name').trim(); if (!name) return;
+    const data = { name, note: v('note').trim(), rule: e2.rule, essential: e2.essential, cats: e2.cats };
+    const existing = S.items.find(i => i.id === e2.id); // gone if another device deleted it meanwhile
+    if (existing) Object.assign(existing, data);
+    else S.items.push({ id: uid(), ...data });
+    save(); closeModal(); render(); toast(e2.id ? 'Changes saved' : `${name} added`);
+  },
+});
+
+Object.assign(onInput, {
+  search(t) { ui.search = t.value; document.getElementById('mlist').innerHTML = masterList(); },
+});
+
+Object.assign(onChange, {
+  mfilter(t) { ui.mfilter = t.value; document.getElementById('mlist').innerHTML = masterList(); },
+});

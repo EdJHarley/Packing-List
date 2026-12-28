@@ -1,0 +1,24 @@
+/* Colours, text size and the font. Change the look of the whole site here. The second block of colours is for dark mode. */
+:root{
+  --bg:#F6F6F3; --surface:#FFFFFF; --line:#E3E2DD; --flint:#8A8C88; --muted:#666965; --ink:#2C3033;
+  --green:#5E7F5A; --green-tint:#E3ECDF; --blue:#4D6E8E; --blue-tint:#DFE7EF; --red:#A5523F; --red-tint:#F4E3DE; --on-color:#FFFFFF;
+  --c0:#6F8F63; --c1:#5B7C9C; --c2:#A85D4E; --c3:#4E8A84; --c4:#A8873F; --c5:#7E6A8F; --c6:#8C6F5A; --c7:#64798C;
+  --row-h:56px; --tick:44px; --radius:10px;
+  font-family:"Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size:17px; color:var(--ink); background:var(--bg); -webkit-text-size-adjust:100%;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#1E2022; --surface:#26292B; --line:#3A3D40; --flint:#7C7F7B; --muted:#A3A6A1; --ink:#E8E8E4;
+    --green:#86A67F; --green-tint:#2C3A2B; --blue:#7E9DBC; --blue-tint:#263241; --red:#D08672; --red-tint:#3F2A25; --on-color:#15171A;
+    --c0:#8FAF83; --c1:#86A5C4; --c2:#CF8A79; --c3:#7DB5AE; --c4:#CCAD6A; --c5:#A894B8; --c6:#B59880; --c7:#91A5B8; }
+}
+@media (min-width:900px){ :root{ --row-h:44px; --tick:36px; font-size:15px; } }
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;background:var(--cc,var(--flint))}
