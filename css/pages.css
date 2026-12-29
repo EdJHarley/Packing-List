@@ -16,7 +16,7 @@
 @media (min-width:900px){.trips{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-bottom:26px}}
 .trip-head{display:flex;align-items:flex-start;gap:6px;margin-bottom:10px}
 .trip-name{display:block;flex:1;min-width:0;border:0;background:none;font-size:32px;line-height:1.2;font-weight:520;padding:2px 0;margin:0;text-overflow:ellipsis;border-bottom:2px solid transparent;border-radius:0}
-.trip-name:hover{border-bottom-color:var(--line)}
+@media (hover:hover){.trip-name:hover{border-bottom-color:var(--line)}}
 .trip-name:focus{border-bottom-color:var(--blue);outline:none}
 .trip-name::placeholder{color:var(--flint);opacity:1}
 .tripsearch{position:relative;margin-bottom:16px}
@@ -82,7 +82,7 @@
 .ghead .gc.all{color:var(--green-ink)}
 .ghead .col{font-size:13px;color:var(--muted);text-align:center;white-space:nowrap}
 .ghead[aria-expanded="false"] .col{visibility:hidden}
-button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--control);text-decoration-thickness:1px;text-underline-offset:4px}
+@media (hover:hover){button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--control);text-decoration-thickness:1px;text-underline-offset:4px}}
 .ghead:focus-visible{outline-offset:-3px;border-radius:var(--sheet)}
 .row{min-height:var(--row-h);padding-block:5px;padding-left:var(--gutter);position:relative;background:var(--surface);touch-action:pan-y;transition:transform .15s ease,background .15s}
 @media (hover:hover){.row:hover{background:color-mix(in srgb,var(--sunk) 55%,var(--surface))}}
@@ -120,7 +120,7 @@ button.ghead:hover h3{text-decoration:underline;text-decoration-color:var(--cont
 .tick:focus-visible{z-index:1}
 .nn{justify-self:center;width:44px;height:44px;border:0;background:none;color:var(--flint);border-radius:var(--radius);display:grid;place-items:center}
 @media (min-width:900px){.nn{width:36px;height:36px}}
-.nn:hover{color:var(--red);background:var(--red-tint)}
+@media (hover:hover){.nn:hover{color:var(--red);background:var(--red-tint)}}
 .nn svg{width:18px;height:18px}
 .quickadd{display:flex;gap:8px;margin-top:22px}
 .quickadd .input{flex:1;min-width:0}
@@ -168,7 +168,7 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 .page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:12px}
 .seg{display:flex;gap:22px;margin-bottom:18px;max-width:100%}
 .seg button{border:0;border-bottom:3px solid transparent;background:none;padding:6px 0;color:var(--muted);min-height:44px;font-size:17px}
-.seg button:hover{color:var(--ink)}
+@media (hover:hover){.seg button:hover{color:var(--ink)}}
 .seg button[aria-current="true"]{border-bottom-color:var(--blue);color:var(--ink);font-weight:600}
 .toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .toolbar .input{flex:1 1 150px;width:auto;min-width:0}
@@ -194,19 +194,20 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
   .mrow .mrule,.mrow .mrule:empty{display:block;grid-area:1/2}
 }
 .catrow{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:8px var(--gutter) 8px calc(var(--gutter) - 10px)}
+.moving{position:relative;z-index:1;background:var(--surface);box-shadow:0 2px 14px rgba(18,26,32,.18)}
 .catrow > .input,.cname{flex:1 1 0;min-width:0}
 .cname small,.rmain small{display:block;color:var(--muted);font-size:14px;line-height:1.4}
 .cacts{display:flex;gap:2px;align-items:center}
 @media (max-width:599px){.catrow:not(.fixed) .cacts{flex-basis:100%;padding-left:46px}.catrow:not(.fixed) .cacts .btn{margin-right:auto}}
 .catrow .input{min-height:42px;border-color:transparent;background:var(--sunk);font-weight:550}
-.catrow .input:hover{border-color:var(--control)}
+@media (hover:hover){.catrow .input:hover{border-color:var(--control)}}
 .catrow .input:focus{border-color:var(--blue);background:var(--surface)}
 .catrow.fixed .cname{padding-left:12px;font-weight:550}
 .catrow.fixed .cname small{font-weight:400}
 .rrow{display:flex;align-items:center;gap:2px;padding-right:8px}
 .rmain{flex:1;min-width:0;border:0;background:none;text-align:left;padding:10px 6px 10px var(--gutter);min-height:60px;border-radius:var(--sheet);overflow-wrap:anywhere;font-weight:550}
 .rmain small{font-weight:400}
-.rmain:hover{background:var(--sunk)}
+@media (hover:hover){.rmain:hover{background:var(--sunk)}}
 .rmain:focus-visible{outline-offset:-3px}
 .btn.file{display:inline-flex;align-items:center;cursor:pointer;position:relative}
 .btn.file:focus-within{outline:2px solid var(--blue);outline-offset:2px}
@@ -217,7 +218,7 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 .warn{color:var(--red)}
 .cilist{margin:12px -8px 0}
 .pick{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:var(--radius);background:none;text-align:left;padding:8px;min-height:46px;overflow-wrap:anywhere}
-.pick:hover{background:var(--sunk)}
+@media (hover:hover){.pick:hover{background:var(--sunk)}}
 :is(.pick,.bcheck) .box{width:26px;height:26px;flex:none;border:1.5px solid var(--control);border-radius:7px;background:var(--surface);display:grid;place-items:center;color:var(--on-color)}
 :is(.pick,.bcheck) .box svg{width:17px;height:17px;opacity:0}
 :is(.pick,.bcheck):not([aria-pressed="false"]) .box{background:var(--blue);border-color:var(--blue)}
@@ -230,10 +231,10 @@ kbd{font-family:inherit;font-size:13px;font-weight:550;color:var(--ink);border-r
 .example{margin:0;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
 .swatch{width:42px;height:42px;border:0;background:none;border-radius:var(--radius);display:grid;place-items:center;flex:none}
 .swatch .dot{width:18px;height:18px}
-button.swatch:hover{background:var(--sunk)}
+@media (hover:hover){button.swatch:hover{background:var(--sunk)}}
 .iconbtn{width:42px;height:42px;border:0;background:none;border-radius:var(--radius);display:grid;place-items:center;color:var(--muted);flex:none}
-.iconbtn:hover:not(:disabled){background:var(--sunk);color:var(--ink)}
-.iconbtn.del:hover:not(:disabled){background:var(--red-tint);color:var(--red)}
+@media (hover:hover){.iconbtn:hover:not(:disabled){background:var(--sunk);color:var(--ink)}}
+@media (hover:hover){.iconbtn.del:hover:not(:disabled){background:var(--red-tint);color:var(--red)}}
 .iconbtn:disabled{opacity:.35;cursor:default}
 .iconbtn svg{width:19px;height:19px}
 table.preview{width:100%;border-collapse:collapse;font-size:15px}
@@ -254,7 +255,7 @@ table.preview th{font-weight:550;padding-top:14px}
 .rules button{border:0;background:var(--sunk);border-radius:var(--radius);padding:10px 12px;text-align:left;min-height:48px;font-weight:550;overflow-wrap:anywhere}
 .rules button small{display:block;color:var(--muted);font-size:14px;font-weight:400;line-height:1.35}
 @media (max-width:599px){.rules.three{grid-template-columns:1fr}}
-.rules button:hover{background:var(--blue-tint)}
+@media (hover:hover){.rules button:hover{background:var(--blue-tint)}}
 .rules button[aria-pressed="true"]{background:var(--blue);color:var(--on-color)}
 .rules button[aria-pressed="true"] small{color:inherit}
 .rulebox{position:relative;display:flex;flex-direction:column;background:var(--sunk);border-radius:var(--radius)}
@@ -262,11 +263,11 @@ table.preview th{font-weight:550;padding-top:14px}
 .rulebox .rulepick::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}
 .rulebox .rulepick:focus-visible{outline:none}
 .rulebox .rulepick:focus-visible::after{outline:2px solid var(--blue);outline-offset:2px}
-.rulebox:hover{background:var(--blue-tint)}
+@media (hover:hover){.rulebox:hover{background:var(--blue-tint)}}
 .rulebox:has(.rulepick[aria-pressed="true"]){background:var(--blue)}
 .rulebox .stepper{position:relative;z-index:1;align-self:flex-start;margin:2px 12px 10px;background:var(--surface);color:var(--ink)}
 .rulebox .stepper button{width:38px;min-height:38px;padding:0;text-align:center;background:none;font-weight:400}
-.rulebox .stepper button:hover:not(:disabled){background:var(--blue-tint)}
+@media (hover:hover){.rulebox .stepper button:hover:not(:disabled){background:var(--blue-tint)}}
 
 /* ---------- bulk edit ---------- */
 /* Phones show each item as a block: name, then categories, then quantity and essential. Wide screens show a table. */
@@ -289,7 +290,7 @@ table.preview th{font-weight:550;padding-top:14px}
 .bess .bcheck[aria-pressed="true"]{color:var(--green-ink);font-weight:550}
 .bess .bcheck[aria-pressed="true"] .box{background:var(--green);border-color:var(--green)}
 .brow .input{border-color:transparent;background:var(--sunk);scroll-margin:100px 0 160px}
-.brow .input:hover{border-color:var(--control)}
+@media (hover:hover){.brow .input:hover{border-color:var(--control)}}
 .brow .input:focus{border-color:var(--blue);background:var(--surface)}
 .bname .input{font-weight:550}
 .bqty > span{display:flex;gap:6px}

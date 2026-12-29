@@ -387,6 +387,21 @@ const SHOTS = process.env.SHOTS; // folder for screenshots, if wanted
       assert.equal(await row(p, 'Jeans').count(), 1); await p.waitForTimeout(310); await p.evaluate(() => setTick(S.items.find(i => i.name === 'Jumper').id, 'packed')); await p.waitForTimeout(250); const mid = await row(p, 'Jumper').boundingBox(); assert(mid.height > 0 && mid.height < h, 'part way'); await p.waitForTimeout(300); assert.equal(await p.locator('.row').count(), n - 2);
       await tab(p, 'trip'); await p.evaluate(() => document.querySelector('.group:nth-child(3)').scrollIntoView()); await p.evaluate(() => window.scrollBy(0, 150)); const next = await p.locator('.group').nth(3).getAttribute('data-g'); await p.locator('.group').nth(2).locator('.catoff').click(); await p.waitForTimeout(600); const top = (await p.locator(`.group[data-g=${next}]`).boundingBox()).y; assert(top > -5 && top < 874, `the next category is in view, at ${top}`);
     }],
+    ['moving a category or rule: slides, takes quick taps, and leaves nothing highlighted', async () => {
+      const phone = { hasTouch: true, isMobile: true }, order = k => p.evaluate(k => S[k].map(x => x.id), k), swap = (l, i) => { [l[i - 1], l[i]] = [l[i], l[i - 1]]; return l; };
+      for (const [tabName, key, up] of [['cats', 'categories', 'catup'], ['rules', 'rules', 'ruleup']]) {
+        await open({ width: 402, height: 874 }, 'light', { ...phone, reducedMotion: 'no-preference' }); await settings(p, tabName); const before = await order(key), id = before[2], btn = p.locator(`[data-action=${up}][data-id=${id}]`), place = () => p.evaluate(id => app.querySelector(`[data-row=${id}]`).getBoundingClientRect().top, id);
+        const at = await place(), spot = await btn.boundingBox(); await p.touchscreen.tap(spot.x + 20, spot.y + 20); const start = await place(); assert.deepEqual(await order(key), swap([...before], 2)); assert.equal(await p.locator('.moving').count(), 1); assert(start <= at + 1, 'starts from where it was');
+        await p.waitForTimeout(400); const end = await place(); assert(end < at - 20); assert.equal(await p.locator('.moving').count(), 0);
+        assert.deepEqual(await p.evaluate(([x, y]) => { const b = document.elementFromPoint(x, y).closest('button'), s = getComputedStyle(b); return [s.backgroundColor, s.outlineStyle]; }, [spot.x + 20, spot.y + 20]), ['rgba(0, 0, 0, 0)', 'none']);
+        const mid = await p.evaluate(([id, up]) => new Promise(done => { onClick[up.replace('up', 'down')](null, id, up); setTimeout(() => { const y = () => app.querySelector(`[data-row=${id}]`).getBoundingClientRect().top, a = y(); onClick[up](null, id, up); done(Math.abs(y() - a)); }, 90); }), [id, up]); assert(mid < 12, `a quick second tap carries on from there, not ${mid}px away`);
+        await p.waitForTimeout(350); assert.deepEqual(await order(key), swap([...before], 2));
+      }
+      await open({ width: 402, height: 874 }, 'light', phone); await settings(p, 'cats'); await p.locator('[data-action=catdown]').first().tap(); assert.equal(await p.evaluate(() => document.getAnimations().length), 0); // less motion
+      await open({ width: 1280, height: 800 }); await settings(p, 'cats'); await p.locator('[data-action=catup]').nth(3).focus(); const id = (await order('categories'))[3]; await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); assert.equal((await order('categories'))[1], id);
+      // no hover style outside (hover:hover)
+      for (const f of ['theme', 'layout', 'pages']) for (const l of fs.readFileSync(path.join(SITE, 'css', f + '.css'), 'utf8').split('\n')) assert(!/:hover[^)]*\{/.test(l) || /hover:hover/.test(l), `${f}.css: ${l.slice(0, 80)}`);
+    }],
     ['no page errors', async () => assert.deepEqual(errors, [])],
   ], () => [p]);
   await browser.close();
